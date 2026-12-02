@@ -1,0 +1,136 @@
+import { SESSION_COOKIE } from "@/lib/constants";
+
+const HOP_BY_HOP = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"];
+
+function mountPath(slug: string) {
+  return `/preview/${encodeURIComponent(slug)}`;
+}
+
+function rewriteLocation(location: string, upstream: URL, slug: string, requestUrl: URL) {
+  const prefix = mountPath(slug);
+  if (location.startsWith("/") && !location.startsWith("//")) {
+    return `${prefix}${location}`;
+  }
+
+  try {
+    const target = new URL(location, upstream);
+    if (target.origin === upstream.origin) {
+      return `${requestUrl.origin}${prefix}${target.pathname}${target.search}${target.hash}`;
+    }
+  } catch {
+    return location;
+  }
+
+  return location;
+}
+
+function rewriteSetCookies(headers: Headers, slug: string) {
+  const cookies = headers.getSetCookie();
+  if (cookies.length === 0) {
+    return;
+  }
+
+  headers.delete("set-cookie");
+  const prefix = mountPath(slug);
+  for (const cookie of cookies) {
+    headers.append("set-cookie", `${cookie.replace(/;\s*path=[^;]*/i, "")}; Path=${prefix}`);
+  }
+}
+
+function rewriteHtml(html: string, slug: string) {
+  const prefix = mountPath(slug);
+  return html.replace(
+    /(\s(?:href|src|action|poster)\s*=\s*)(["'])\/(?!\/|preview\/)/gi,
+    `$1$2${prefix}/`,
+  );
+}
+
+export async function proxyPreview(request: Request, slug: string, path: string[] | undefined, upstreamUrl: string) {
+  const upstream = new URL(upstreamUrl);
+  const requestUrl = new URL(request.url);
+  const suffix = (path ?? []).map((segment) => encodeURIComponent(segment)).join("/");
+  const target = new URL(upstream);
+  const basePath = upstream.pathname.replace(/\/$/, "");
+  target.pathname = suffix ? `${basePath}/${suffix}` : basePath || "/";
+  target.search = requestUrl.search;
+
+  const headers = new Headers(request.headers);
+  for (const name of HOP_BY_HOP) {
+    headers.delete(name);
+  }
+  headers.set("host", upstream.host);
+  headers.set("x-forwarded-host", requestUrl.host);
+  headers.set("x-forwarded-prefix", mountPath(slug));
+  const cookie = headers.get("cookie");
+  if (cookie) {
+    const kept = cookie
+      .split(";")
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0 && !part.startsWith(`${SESSION_COOKIE}=`));
+    if (kept.length === 0) {
+      headers.delete("cookie");
+    } else {
+      headers.set("cookie", kept.join("; "));
+    }
+  }
+
+  const init: RequestInit & { duplex?: "half" } = {
+    method: request.method,
+    headers,
+    redirect: "manual",
+  };
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    init.body = request.body;
+    init.duplex = "half";
+  }
+
+  let upstreamResponse: Response;
+  try {
+    upstreamResponse = await fetch(target, init);
+  } catch {
+    return new Response("Le site du projet ne répond pas.", {
+      status: 502,
+      headers: { "content-type": "text/plain; charset=utf-8" },
+    });
+  }
+
+  const responseHeaders = new Headers(upstreamResponse.headers);
+  for (const name of HOP_BY_HOP) {
+    responseHeaders.delete(name);
+  }
+  responseHeaders.delete("content-length");
+
+  const location = responseHeaders.get("location");
+  if (location) {
+    responseHeaders.set("location", rewriteLocation(location, upstream, slug, requestUrl));
+  }
+  rewriteSetCookies(responseHeaders, slug);
+
+  const contentType = responseHeaders.get("content-type") ?? "";
+  if (contentType.includes("text/html")) {
+    const html = await upstreamResponse.text();
+    return new Response(rewriteHtml(html, slug), {
+      status: upstreamResponse.status,
+      headers: responseHeaders,
+    });
+  }
+
+  return new Response(upstreamResponse.body, {
+    status: upstreamResponse.status,
+    headers: responseHeaders,
+  });
+}
+
+export function previewNotReady(name: string) {
+  const safeName = name.replace(/[&<>"]/g, (char) => {
+    if (char === "&") return "&amp;";
+    if (char === "<") return "&lt;";
+    if (char === ">") return "&gt;";
+    return "&quot;";
+  });
+
+  return new Response(
+    `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${safeName}</title><body style="font-family:sans-serif;padding:2rem"><h1>${safeName}</h1><p>Ce projet n’est pas encore déployé. La preview s’ouvrira ici, depuis le portail.</p></body></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8" } },
+  );
+}
