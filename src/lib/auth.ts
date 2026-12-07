@@ -51,6 +51,15 @@ async function findUserById(userId: string) {
   return user ?? null;
 }
 
+export const getViewer = cache(async () => {
+  const session = await getSession();
+  if (!session) {
+    return null;
+  }
+
+  return findUserById(session.userId);
+});
+
 export const getCurrentUser = cache(async () => {
   const session = await getSession();
   if (!session) {

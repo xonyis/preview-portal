@@ -29,7 +29,8 @@ async function EspaceContent() {
       <p className="text-[11px] font-medium tracking-[0.22em] text-muted uppercase">Espace client</p>
       <h1 className="font-display mt-2 text-4xl font-medium tracking-tight">Mes projets</h1>
       <p className="mt-3 max-w-xl text-sm leading-6 text-muted">
-        Bonjour {user.name}. Ici, seulement les projets qui vous sont ouverts.
+        Bonjour {user.name}. Ici, seulement les projets qui vous sont ouverts. Sur une preview, le bouton
+        Commenter permet de pointer une section ou un bouton.
       </p>
 
       {projects.length === 0 ? (

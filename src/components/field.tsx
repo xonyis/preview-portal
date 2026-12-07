@@ -10,6 +10,7 @@ export function Field({
   placeholder,
   minLength,
   hint,
+  defaultValue,
 }: {
   label: string;
   name: string;
@@ -19,6 +20,7 @@ export function Field({
   placeholder?: string;
   minLength?: number;
   hint?: string;
+  defaultValue?: string;
 }) {
   return (
     <div>
@@ -33,6 +35,7 @@ export function Field({
         required={required}
         placeholder={placeholder}
         minLength={minLength}
+        defaultValue={defaultValue}
         className={fieldClass}
       />
       {hint ? <p className="mt-2 text-xs leading-5 text-muted">{hint}</p> : null}

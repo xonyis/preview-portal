@@ -21,12 +21,14 @@ export function CreateProjectForm() {
           hint="Identifiant court du projet. Les espaces deviennent des tirets."
         />
         <Field
-          label="Adresse interne"
-          name="upstreamUrl"
-          placeholder="http://atelier-nord:3000"
+          label="Dépôt GitHub"
+          name="repository"
+          required
+          placeholder="https://github.com/compte/depot"
           autoComplete="off"
-          hint="Adresse du conteneur sur le réseau Docker. Aucun nom de domaine : le client passe par le portail."
+          hint="Le portail crée l’application dans Dokploy et lance le déploiement. Aucun domaine public."
         />
+        <Field label="Branche" name="branch" defaultValue="master" autoComplete="off" />
       </div>
       {state?.error ? (
         <p className="mt-4 text-sm text-clay" role="alert">

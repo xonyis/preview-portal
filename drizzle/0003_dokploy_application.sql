@@ -1,0 +1,2 @@
+ALTER TABLE "projects" ADD COLUMN "dokploy_application_id" text;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_dokploy_application_id_unique" UNIQUE("dokploy_application_id");

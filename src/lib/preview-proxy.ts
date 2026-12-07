@@ -45,6 +45,19 @@ function rewriteHtml(html: string, slug: string) {
   );
 }
 
+function injectAnnotations(html: string, slug: string) {
+  if (!/<html[\s>]|<body[\s>]/i.test(html)) {
+    return html;
+  }
+
+  const stripped = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']content-security-policy["'][^>]*>/gi, "");
+  const tag = `<script src="/momp/preview-annotations.js?slug=${encodeURIComponent(slug)}" defer></script>`;
+  if (/<\/body>/i.test(stripped)) {
+    return stripped.replace(/<\/body>/i, `${tag}</body>`);
+  }
+  return `${stripped}${tag}`;
+}
+
 export async function proxyPreview(request: Request, slug: string, path: string[] | undefined, upstreamUrl: string) {
   const upstream = new URL(upstreamUrl);
   const requestUrl = new URL(request.url);
@@ -107,9 +120,11 @@ export async function proxyPreview(request: Request, slug: string, path: string[
   rewriteSetCookies(responseHeaders, slug);
 
   const contentType = responseHeaders.get("content-type") ?? "";
-  if (contentType.includes("text/html")) {
-    const html = await upstreamResponse.text();
-    return new Response(rewriteHtml(html, slug), {
+  if (contentType.includes("text/html") && request.method !== "HEAD") {
+    responseHeaders.delete("content-security-policy");
+    responseHeaders.delete("content-security-policy-report-only");
+    const html = injectAnnotations(rewriteHtml(await upstreamResponse.text(), slug), slug);
+    return new Response(html, {
       status: upstreamResponse.status,
       headers: responseHeaders,
     });

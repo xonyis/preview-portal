@@ -7,8 +7,9 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { projects } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
+import { createDokployApplication, deleteDokployApplication } from "@/lib/dokploy";
 import { isUniqueViolation } from "@/lib/db-error";
-import { normalizeSlug, normalizeUpstream } from "@/lib/validators";
+import { normalizeBranch, normalizeSlug, parseGithubRepo } from "@/lib/validators";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -26,7 +27,8 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
   const name = String(formData.get("name") ?? "").trim();
   const slugInput = String(formData.get("slug") ?? "");
   const slug = normalizeSlug(slugInput || name);
-  const upstreamResult = normalizeUpstream(String(formData.get("upstreamUrl") ?? ""));
+  const repo = parseGithubRepo(String(formData.get("repository") ?? ""));
+  const branch = normalizeBranch(String(formData.get("branch") ?? ""));
 
   if (name.length < 2 || name.length > 80) {
     return { error: "Le nom doit faire entre 2 et 80 caractères." };
@@ -34,17 +36,38 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
   if (!slug) {
     return { error: "Indiquez un slug, par exemple atelier-nord." };
   }
-  if ("error" in upstreamResult) {
-    return { error: upstreamResult.error };
+  if ("error" in repo) {
+    return { error: repo.error };
+  }
+  if (!branch) {
+    return { error: "Branche Git invalide." };
+  }
+
+  const db = getDb();
+  const [existing] = await db.select({ id: projects.id }).from(projects).where(eq(projects.slug, slug)).limit(1);
+  if (existing) {
+    return { error: "Ce slug est déjà utilisé." };
+  }
+
+  const created = await createDokployApplication({
+    name,
+    owner: repo.owner,
+    repository: repo.repository,
+    branch,
+  });
+  if ("error" in created) {
+    return { error: created.error };
   }
 
   try {
-    await getDb().insert(projects).values({
+    await db.insert(projects).values({
       name,
       slug,
-      upstreamUrl: upstreamResult.url,
+      upstreamUrl: created.upstreamUrl,
+      dokployApplicationId: created.applicationId,
     });
   } catch (error) {
+    await deleteDokployApplication(created.applicationId);
     if (isUniqueViolation(error)) {
       return { error: "Ce slug est déjà utilisé." };
     }
@@ -67,6 +90,20 @@ export async function deleteProject(formData: FormData) {
     redirect("/admin");
   }
 
-  await getDb().delete(projects).where(eq(projects.id, projectId));
+  const db = getDb();
+  const [project] = await db
+    .select({ dokployApplicationId: projects.dokployApplicationId })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+
+  if (project?.dokployApplicationId) {
+    const removed = await deleteDokployApplication(project.dokployApplicationId);
+    if ("error" in removed) {
+      redirect("/admin?erreur=dokploy");
+    }
+  }
+
+  await db.delete(projects).where(eq(projects.id, projectId));
   refresh();
 }

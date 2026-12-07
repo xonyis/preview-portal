@@ -9,6 +9,37 @@ export function normalizeSlug(value: string) {
     .slice(0, 48);
 }
 
+export function parseGithubRepo(value: string): { owner: string; repository: string } | { error: string } {
+  const raw = value.trim().replace(/\.git$/, "");
+  let path = raw;
+  if (raw.startsWith("http://") || raw.startsWith("https://")) {
+    try {
+      const url = new URL(raw);
+      if (url.hostname !== "github.com" && url.hostname !== "www.github.com") {
+        return { error: "Le dépôt doit être une adresse GitHub." };
+      }
+      path = url.pathname;
+    } catch {
+      return { error: "Adresse de dépôt invalide." };
+    }
+  }
+
+  const parts = path.split("/").filter(Boolean);
+  if (parts.length !== 2 || !/^[\w.-]+$/.test(parts[0]) || !/^[\w.-]+$/.test(parts[1])) {
+    return { error: "Indiquez le dépôt sous la forme https://github.com/compte/depot." };
+  }
+
+  return { owner: parts[0], repository: parts[1] };
+}
+
+export function normalizeBranch(value: string) {
+  const branch = value.trim() || "master";
+  if (branch.length > 80 || !/^[a-zA-Z0-9._\-/#]+$/.test(branch)) {
+    return null;
+  }
+  return branch;
+}
+
 export function normalizeUpstream(value: string): { url: string | null } | { error: string } {
   const raw = value.trim();
   if (!raw) {

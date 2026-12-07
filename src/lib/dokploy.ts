@@ -1,0 +1,199 @@
+import "server-only";
+
+type DokployConfig = {
+  baseUrl: string;
+  apiKey: string;
+  environmentId: string;
+  githubId?: string;
+};
+
+type CreatedApplication = {
+  applicationId: string;
+  upstreamUrl: string;
+};
+
+function dokployConfig(): DokployConfig | { error: string } {
+  const baseUrl = (process.env.DOKPLOY_URL ?? "").trim().replace(/\/$/, "");
+  const apiKey = (process.env.DOKPLOY_API_KEY ?? "").trim();
+  const environmentId = (process.env.DOKPLOY_ENVIRONMENT_ID ?? "").trim();
+  const githubId = (process.env.DOKPLOY_GITHUB_ID ?? "").trim();
+
+  if (!baseUrl || !apiKey || !environmentId) {
+    return {
+      error: "Dokploy n’est pas configuré. Renseignez DOKPLOY_URL, DOKPLOY_API_KEY et DOKPLOY_ENVIRONMENT_ID.",
+    };
+  }
+
+  try {
+    const url = new URL(baseUrl);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return { error: "DOKPLOY_URL est invalide." };
+    }
+  } catch {
+    return { error: "DOKPLOY_URL est invalide." };
+  }
+
+  return { baseUrl, apiKey, environmentId, ...(githubId ? { githubId } : {}) };
+}
+
+function publicMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  if (message && message.length < 320 && !/api[_-]?key|token|secret|password/i.test(message)) {
+    return `Dokploy : ${message}`;
+  }
+  return "Dokploy n’a pas pu créer l’application.";
+}
+
+function readString(payload: unknown, key: string) {
+  if (!payload || typeof payload !== "object" || !(key in payload)) {
+    return null;
+  }
+  const value = (payload as Record<string, unknown>)[key];
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+async function dokploy(config: DokployConfig, path: string, body?: unknown, method = "POST") {
+  const response = await fetch(`${config.baseUrl}/api/${path}`, {
+    method,
+    headers: {
+      accept: "application/json",
+      "x-api-key": config.apiKey,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const text = await response.text();
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text) as unknown;
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!response.ok) {
+    const issues = payload && typeof payload === "object" && "issues" in payload ? (payload as { issues?: unknown }).issues : null;
+    const detail = Array.isArray(issues)
+      ? issues
+          .map((issue) => {
+            if (!issue || typeof issue !== "object") {
+              return "";
+            }
+            const issuePath = Array.isArray((issue as { path?: unknown }).path)
+              ? (issue as { path: Array<string | number> }).path.join(".")
+              : "";
+            const issueMessage = readString(issue, "message") ?? "";
+            return [issuePath, issueMessage].filter(Boolean).join(" ");
+          })
+          .filter(Boolean)
+          .join(", ")
+      : "";
+    const message = readString(payload, "message") ?? `Dokploy a répondu ${response.status}.`;
+    throw new Error(detail ? `${path} : ${message} (${detail})` : `${path} : ${message}`);
+  }
+
+  return payload;
+}
+
+async function githubId(config: DokployConfig) {
+  if (config.githubId) {
+    return config.githubId;
+  }
+
+  for (const method of ["GET", "POST"] as const) {
+    try {
+      const payload = await dokploy(config, "github.githubProviders", method === "POST" ? {} : undefined, method);
+      const list = Array.isArray(payload) ? payload : [];
+      for (const item of list) {
+        const id = readString(item, "githubId");
+        if (id) {
+          return id;
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
+}
+
+export async function createDokployApplication(input: {
+  name: string;
+  owner: string;
+  repository: string;
+  branch: string;
+}): Promise<CreatedApplication | { error: string }> {
+  const config = dokployConfig();
+  if ("error" in config) {
+    return config;
+  }
+
+  let applicationId: string | null = null;
+  try {
+    const providerId = await githubId(config);
+    if (!providerId) {
+      return { error: "Aucun compte GitHub n’est relié à Dokploy." };
+    }
+
+    const created = await dokploy(config, "application.create", {
+      name: input.name,
+      environmentId: config.environmentId,
+      sourceType: "github",
+    });
+    applicationId = readString(created, "applicationId");
+    const appName = readString(created, "appName");
+    if (!applicationId || !appName || !/^[a-zA-Z0-9._-]+$/.test(appName)) {
+      throw new Error("Réponse Dokploy incomplète.");
+    }
+
+    await dokploy(config, "application.saveGithubProvider", {
+      applicationId,
+      repository: input.repository,
+      owner: input.owner,
+      branch: input.branch,
+      buildPath: "/",
+      githubId: providerId,
+      triggerType: "push",
+      enableSubmodules: false,
+    });
+    await dokploy(config, "application.saveBuildType", {
+      applicationId,
+      buildType: "nixpacks",
+      dockerfile: "Dockerfile",
+      dockerContextPath: null,
+      dockerBuildStage: null,
+      herokuVersion: null,
+      railpackVersion: null,
+    });
+    await dokploy(config, "application.deploy", {
+      applicationId,
+      title: input.name,
+    });
+
+    return { applicationId, upstreamUrl: `http://${appName}:3000` };
+  } catch (error) {
+    if (applicationId) {
+      await dokploy(config, "application.delete", { applicationId }).catch(() => undefined);
+    }
+    console.error(error instanceof Error ? error.message : "dokploy");
+    return { error: publicMessage(error) };
+  }
+}
+
+export async function deleteDokployApplication(applicationId: string): Promise<{ ok: true } | { error: string }> {
+  const config = dokployConfig();
+  if ("error" in config) {
+    return config;
+  }
+
+  try {
+    await dokploy(config, "application.delete", { applicationId });
+    return { ok: true };
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "dokploy-delete");
+    return { error: publicMessage(error) };
+  }
+}

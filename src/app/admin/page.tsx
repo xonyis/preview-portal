@@ -12,15 +12,16 @@ export const metadata: Metadata = {
   title: "Projets",
 };
 
-export default function AdminPage() {
+export default function AdminPage({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
   return (
     <Suspense fallback={<p className="text-sm text-muted">Chargement…</p>}>
-      <AdminProjects />
+      <AdminProjects searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function AdminProjects() {
+async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?: string }> }) {
+  const { erreur } = await searchParams;
   const user = await getCurrentUser();
   if (user.role !== "OWNER") {
     return null;
@@ -34,8 +35,14 @@ async function AdminProjects() {
         <p className="text-[11px] font-medium tracking-[0.22em] text-muted uppercase">Console</p>
         <h1 className="font-display mt-2 text-4xl font-medium tracking-tight">Projets</h1>
         <p className="mt-3 text-sm leading-6 text-muted">
-          Un client ne voit que les projets qui lui sont attribués.
+          Un client ne voit que les projets qui lui sont attribués. Créer un projet crée aussi son application
+          Dokploy. Sur la preview, chacun peut commenter une section ou un bouton.
         </p>
+        {erreur === "dokploy" ? (
+          <p className="mt-4 text-sm text-clay" role="alert">
+            Dokploy n’a pas pu supprimer l’application. Le projet est toujours là.
+          </p>
+        ) : null}
         <div className="mt-6">
           <CreateProjectForm />
         </div>

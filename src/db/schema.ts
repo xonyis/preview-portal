@@ -1,4 +1,4 @@
-import { index, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", ["OWNER", "CLIENT"]);
 
@@ -17,6 +17,7 @@ export const projects = pgTable("projects", {
   name: text("name").notNull(),
   previewHost: text("preview_host").unique(),
   upstreamUrl: text("upstream_url"),
+  dokployApplicationId: text("dokploy_application_id").unique(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -35,4 +36,26 @@ export const memberships = pgTable(
     primaryKey({ columns: [table.userId, table.projectId] }),
     index("memberships_project_id_idx").on(table.projectId),
   ],
+);
+
+export const comments = pgTable(
+  "comments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    pagePath: text("page_path").notNull(),
+    selector: text("selector").notNull(),
+    elementLabel: text("element_label").notNull(),
+    offsetX: integer("offset_x").notNull(),
+    offsetY: integer("offset_y").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => [index("comments_project_page_idx").on(table.projectId, table.pagePath)],
 );
