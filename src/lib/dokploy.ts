@@ -295,9 +295,13 @@ export async function createDokployApplication(input: {
   }
 }
 
+/** Path Traefik réservé : expose le conteneur sans voler /{slug} au portail. */
+export const DOKPLOY_UPSTREAM_PREFIX = "/_u";
+
 /**
- * URL publique = portail /{slug}. Supprime tout domaine Dokploy conflictuel
- * sur le même hôte+path (sinon Traefik boucle / coupe le proxy commentaires).
+ * URL publique = portail /{slug}.
+ * - Supprime les domaines conflictuels host+/{slug}
+ * - Crée host+/_u/{slug} (Domains Dokploy + upstream Traefik fiable)
  */
 export async function ensurePortalSlugRoute(input: {
   applicationId: string;
@@ -315,9 +319,11 @@ export async function ensurePortalSlugRoute(input: {
   }
 
   const slug = input.slug.trim().toLowerCase();
-  const path = `/${slug}`;
-  const previewHost = `${base.host}${path}`;
-  const publicUrl = `${base.origin}${path}`;
+  const publicPath = `/${slug}`;
+  const upstreamPath = `${DOKPLOY_UPSTREAM_PREFIX}/${slug}`;
+  const previewHost = `${base.host}${publicPath}`;
+  const publicUrl = `${base.origin}${publicPath}`;
+  const port = input.port && Number.isFinite(input.port) ? input.port : 80;
 
   try {
     const existing = await dokploy(
@@ -327,6 +333,8 @@ export async function ensurePortalSlugRoute(input: {
       "GET",
     );
     const list = Array.isArray(existing) ? existing : [];
+    let hasUpstreamDomain = false;
+
     for (const item of list) {
       if (!item || typeof item !== "object") {
         continue;
@@ -334,11 +342,34 @@ export async function ensurePortalSlugRoute(input: {
       const host = readString(item, "host")?.toLowerCase();
       const itemPath = (readString(item, "path") || "/").replace(/\/$/, "") || "/";
       const domainId = readString(item, "domainId") ?? readString(item, "id");
-      if (host === base.host && itemPath === path && domainId) {
+      if (host !== base.host || !domainId) {
+        continue;
+      }
+      // Ancien domaine public /{slug} : vole le portail → à retirer
+      if (itemPath === publicPath) {
         await dokploy(config, "domain.delete", { domainId }).catch((error) => {
           console.error(error instanceof Error ? error.message : "dokploy-domain-delete");
         });
+        continue;
       }
+      if (itemPath === upstreamPath) {
+        hasUpstreamDomain = true;
+      }
+    }
+
+    if (!hasUpstreamDomain) {
+      await dokploy(config, "domain.create", {
+        host: base.host,
+        path: upstreamPath,
+        port,
+        https: base.https,
+        certificateType: "none",
+        applicationId: input.applicationId,
+        domainType: "application",
+        stripPath: true,
+        internalPath: "/",
+        forwardAuthEnabled: false,
+      });
     }
 
     return { previewHost, publicUrl };

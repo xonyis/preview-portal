@@ -2,6 +2,16 @@ import { SESSION_COOKIE } from "@/lib/constants";
 import { publicRequestUrl } from "@/lib/portal-url";
 
 const HOP_BY_HOP = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"];
+const UPSTREAM_TIMEOUT_MS = 8_000;
+/** Doit rester aligné avec DOKPLOY_UPSTREAM_PREFIX dans dokploy.ts */
+const UPSTREAM_PATH_PREFIX = "/_u";
+
+function upstreamErrorPage(message: string) {
+  return new Response(
+    `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preview</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;padding:2rem;font-family:system-ui,sans-serif;background:#f6f5f2;color:#1a1a1a"><main style="max-width:28rem;background:#fff;border-radius:24px;padding:2rem;border:1px solid #e5e5e5"><p style="margin:0 0 .5rem;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#6d6868">Preview Sofyis</p><h1 style="margin:0;font-size:1.5rem">Site injoignable</h1><p style="margin:1rem 0 0;line-height:1.55;color:#6d6868">${message}</p></main></body></html>`,
+    { status: 502, headers: { "content-type": "text/html; charset=utf-8" } },
+  );
+}
 
 /** Préfixe public du site proxifié (URL navigateur) : /batiso ou /preview/batiso */
 export function projectMountPath(slug: string, request: Request, requestUrl: URL) {
@@ -138,22 +148,42 @@ export async function proxyPreview(request: Request, slug: string, path: string[
     init.duplex = "half";
   }
 
-  let upstreamResponse: Response;
+  const tryFetch = async (url: URL, requestInit: RequestInit & { duplex?: "half" }) => {
+    const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+    return fetch(url, { ...requestInit, signal });
+  };
+
+  let upstreamResponse: Response | null = null;
   try {
-    upstreamResponse = await fetch(target, init);
+    upstreamResponse = await tryFetch(target, init);
   } catch {
-    // Conteneur static:80 vs nixpacks:3000 — on tente l’autre port une fois.
+    // Conteneur static:80 vs nixpacks:3000 — autre port.
     const fallbackPort = target.port === "3000" ? "80" : "3000";
-    const fallback = new URL(target);
-    fallback.port = fallbackPort;
+    const altPort = new URL(target);
+    altPort.port = fallbackPort;
     try {
-      upstreamResponse = await fetch(fallback, init);
+      upstreamResponse = await tryFetch(altPort, init);
       target.port = fallbackPort;
     } catch {
-      return new Response("Le site du projet ne répond pas.", {
-        status: 502,
-        headers: { "content-type": "text/plain; charset=utf-8" },
-      });
+      upstreamResponse = null;
+    }
+  }
+
+  // Fallback Traefik : /_u/{slug} (domaine Dokploy réservé, sans voler /{slug})
+  if (!upstreamResponse) {
+    const viaTraefik = new URL(requestUrl.origin);
+    viaTraefik.pathname = suffix
+      ? `${UPSTREAM_PATH_PREFIX}/${encodeURIComponent(slug)}/${suffix}`
+      : `${UPSTREAM_PATH_PREFIX}/${encodeURIComponent(slug)}/`;
+    viaTraefik.search = requestUrl.search;
+    const traefikHeaders = new Headers(init.headers);
+    traefikHeaders.set("host", requestUrl.host);
+    try {
+      upstreamResponse = await tryFetch(viaTraefik, { ...init, headers: traefikHeaders });
+    } catch {
+      return upstreamErrorPage(
+        "Le conteneur du projet ne répond pas. Vérifiez le déploiement Dokploy, puis cliquez Rafraîchir dans l’admin.",
+      );
     }
   }
 

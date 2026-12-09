@@ -10,6 +10,7 @@ const RESERVED_SLUGS = new Set([
   "preview",
   "favicon.ico",
   "_next",
+  "_u", // path Dokploy interne (upstream Traefik), pas une preview
 ]);
 
 export function normalizeSlug(value: string) {
