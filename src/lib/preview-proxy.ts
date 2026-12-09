@@ -2,12 +2,18 @@ import { SESSION_COOKIE } from "@/lib/constants";
 
 const HOP_BY_HOP = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"];
 
-function mountPath(slug: string) {
-  return `/preview/${encodeURIComponent(slug)}`;
+/** Préfixe public du site proxifié : /batiso ou /preview/batiso */
+export function projectMountPath(slug: string, requestUrl: URL) {
+  const root = `/${encodeURIComponent(slug)}`;
+  const nested = `/preview/${encodeURIComponent(slug)}`;
+  const path = requestUrl.pathname;
+  if (path === nested || path.startsWith(`${nested}/`)) {
+    return nested;
+  }
+  return root;
 }
 
-function rewriteLocation(location: string, upstream: URL, slug: string, requestUrl: URL) {
-  const prefix = mountPath(slug);
+function rewriteLocation(location: string, upstream: URL, prefix: string, requestUrl: URL) {
   if (location.startsWith("/") && !location.startsWith("//")) {
     return `${prefix}${location}`;
   }
@@ -24,36 +30,39 @@ function rewriteLocation(location: string, upstream: URL, slug: string, requestU
   return location;
 }
 
-function rewriteSetCookies(headers: Headers, slug: string) {
+function rewriteSetCookies(headers: Headers, prefix: string) {
   const cookies = headers.getSetCookie();
   if (cookies.length === 0) {
     return;
   }
 
   headers.delete("set-cookie");
-  const prefix = mountPath(slug);
   for (const cookie of cookies) {
     headers.append("set-cookie", `${cookie.replace(/;\s*path=[^;]*/i, "")}; Path=${prefix}`);
   }
 }
 
-function rewriteHtml(html: string, slug: string) {
-  const prefix = mountPath(slug);
+function rewriteHtml(html: string, slug: string, prefix: string) {
+  const escapedSlug = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const absolute = new RegExp(
+    `(\\s(?:href|src|action|poster)\\s*=\\s*)(["'])\\/(?!\\/|preview\\/|${escapedSlug}\\/)`,
+    "gi",
+  );
   return html
-    .replace(/(\s(?:href|src|action|poster)\s*=\s*)(["'])\/(?!\/|preview\/)/gi, `$1$2${prefix}/`)
+    .replace(absolute, `$1$2${prefix}/`)
     .replace(
       /(\s(?:href|src|action|poster)\s*=\s*)(["'])(?![a-z][a-z0-9+.-]*:|\/\/|\/|#)/gi,
       `$1$2${prefix}/`,
     );
 }
 
-function injectAnnotations(html: string, slug: string) {
+function injectAnnotations(html: string, slug: string, prefix: string) {
   if (!/<html[\s>]|<body[\s>]/i.test(html)) {
     return html;
   }
 
   const stripped = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']content-security-policy["'][^>]*>/gi, "");
-  const tag = `<script src="/momp/preview-annotations.js?slug=${encodeURIComponent(slug)}" defer></script>`;
+  const tag = `<script src="/momp/preview-annotations.js?slug=${encodeURIComponent(slug)}&prefix=${encodeURIComponent(prefix)}" defer></script>`;
   if (/<\/body>/i.test(stripped)) {
     return stripped.replace(/<\/body>/i, `${tag}</body>`);
   }
@@ -63,9 +72,10 @@ function injectAnnotations(html: string, slug: string) {
 export async function proxyPreview(request: Request, slug: string, path: string[] | undefined, upstreamUrl: string) {
   const upstream = new URL(upstreamUrl);
   const requestUrl = new URL(request.url);
+  const prefix = projectMountPath(slug, requestUrl);
   const segments = (path ?? []).filter((segment) => segment.length > 0);
 
-  // Assets relatifs (styles.css, assets/…) : sans slash final → résolus hors /preview/{slug}.
+  // Assets relatifs (styles.css) : sans slash final → résolus hors /{slug}.
   if (segments.length === 0 && request.method === "GET" && !requestUrl.pathname.endsWith("/")) {
     const withSlash = new URL(requestUrl);
     withSlash.pathname = `${requestUrl.pathname}/`;
@@ -84,7 +94,7 @@ export async function proxyPreview(request: Request, slug: string, path: string[
   }
   headers.set("host", upstream.host);
   headers.set("x-forwarded-host", requestUrl.host);
-  headers.set("x-forwarded-prefix", mountPath(slug));
+  headers.set("x-forwarded-prefix", prefix);
   const cookie = headers.get("cookie");
   if (cookie) {
     const kept = cookie
@@ -126,15 +136,15 @@ export async function proxyPreview(request: Request, slug: string, path: string[
 
   const location = responseHeaders.get("location");
   if (location) {
-    responseHeaders.set("location", rewriteLocation(location, upstream, slug, requestUrl));
+    responseHeaders.set("location", rewriteLocation(location, upstream, prefix, requestUrl));
   }
-  rewriteSetCookies(responseHeaders, slug);
+  rewriteSetCookies(responseHeaders, prefix);
 
   const contentType = responseHeaders.get("content-type") ?? "";
   if (contentType.includes("text/html") && request.method !== "HEAD") {
     responseHeaders.delete("content-security-policy");
     responseHeaders.delete("content-security-policy-report-only");
-    const html = injectAnnotations(rewriteHtml(await upstreamResponse.text(), slug), slug);
+    const html = injectAnnotations(rewriteHtml(await upstreamResponse.text(), slug, prefix), slug, prefix);
     return new Response(html, {
       status: upstreamResponse.status,
       headers: responseHeaders,

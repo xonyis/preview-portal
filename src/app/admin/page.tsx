@@ -112,17 +112,18 @@ async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?
                         <dt className="w-20 shrink-0 text-xs font-semibold tracking-[0.14em] text-muted uppercase">
                           Preview
                         </dt>
-                        <dd className="min-w-0 font-medium">/preview/{project.slug}</dd>
+                        <dd className="min-w-0 font-medium">/{project.slug}/</dd>
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-3">
                         <dt className="w-20 shrink-0 text-xs font-semibold tracking-[0.14em] text-muted uppercase">
                           Domaine
                         </dt>
                         <dd className="min-w-0 break-all font-medium">
-                          {project.previewHost ? `/${project.slug}` : "Pas encore créé."}
                           {project.previewHost ? (
-                            <span className="mt-1 block text-xs font-normal text-muted">{project.previewHost}</span>
-                          ) : null}
+                            <span className="block text-xs font-normal text-muted">{project.previewHost}/</span>
+                          ) : (
+                            "Via le portail après déploiement."
+                          )}
                         </dd>
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-3">
@@ -146,7 +147,7 @@ async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?
 
                     <div className="mt-5 flex flex-wrap items-center gap-3">
                       {project.deployStatus === "online" ? (
-                        <a className="btn btn-primary" href={`/preview/${project.slug}`}>
+                        <a className="btn btn-primary" href={`/${project.slug}/`}>
                           Ouvrir la preview
                           <span aria-hidden>↗</span>
                         </a>

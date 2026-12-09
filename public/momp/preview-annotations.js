@@ -619,8 +619,20 @@
     },
   ];
 
+  function mountPrefix() {
+    const fromQuery = new URL(source.src, location.href).searchParams.get("prefix");
+    if (fromQuery && fromQuery.startsWith("/")) {
+      return fromQuery.replace(/\/$/, "") || `/${slug}`;
+    }
+    const nested = `/preview/${slug}`;
+    if (location.pathname === nested || location.pathname.startsWith(`${nested}/`)) {
+      return nested;
+    }
+    return `/${slug}`;
+  }
+
   function pagePath() {
-    const prefix = `/preview/${slug}`;
+    const prefix = mountPrefix();
     let path = location.pathname.startsWith(prefix) ? location.pathname.slice(prefix.length) : location.pathname;
     if (!path.startsWith("/")) {
       path = `/${path}`;

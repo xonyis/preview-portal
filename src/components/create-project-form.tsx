@@ -42,7 +42,7 @@ export function CreateProjectForm() {
           required
           placeholder="https://github.com/compte/depot"
           autoComplete="off"
-          hint="Dokploy : app + domaine {hôte-portail}/{slug}, puis déploiement."
+          hint="Dokploy déploie l’app ; la preview est sur espace.sofyis.com/{slug}/."
         />
         <Field dark label="Branche" name="branch" defaultValue="master" autoComplete="off" />
         <label className="flex flex-col gap-2 text-sm md:col-span-2 xl:col-span-1">

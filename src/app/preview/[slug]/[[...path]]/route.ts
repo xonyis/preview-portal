@@ -1,25 +1,18 @@
 import { NextResponse } from "next/server";
 
-import { getCurrentUser } from "@/lib/auth";
-import { findPreviewProject } from "@/lib/data";
-import { previewNotReady, proxyPreview } from "@/lib/preview-proxy";
+import { handleProjectPreview } from "@/lib/preview-handler";
 
 async function handle(request: Request, context: { params: Promise<{ slug: string; path?: string[] }> }) {
   const { slug, path } = await context.params;
-  const user = await getCurrentUser();
-  const project = await findPreviewProject(user, slug);
-
-  if (project === "forbidden") {
-    return NextResponse.redirect(new URL("/espace", request.url));
+  const url = new URL(request.url);
+  const suffix = (path ?? []).filter(Boolean).map(encodeURIComponent).join("/");
+  const target = new URL(`/${encodeURIComponent(slug)}${suffix ? `/${suffix}` : "/"}`, url.origin);
+  target.search = url.search;
+  // Ancienne URL /preview/{slug} → /{slug}/ (slash + rewrite CSS pour tous les projets)
+  if (request.method === "GET" || request.method === "HEAD") {
+    return NextResponse.redirect(target, 308);
   }
-  if (!project) {
-    return new Response("Projet introuvable.", { status: 404 });
-  }
-  if (!project.upstreamUrl) {
-    return previewNotReady(project.name);
-  }
-
-  return proxyPreview(request, project.slug, path, project.upstreamUrl);
+  return handleProjectPreview(request, slug, path);
 }
 
 export const GET = handle;

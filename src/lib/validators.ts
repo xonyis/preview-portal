@@ -3,6 +3,7 @@ const RESERVED_SLUGS = new Set([
   "admin",
   "api",
   "auth",
+  "brand",
   "espace",
   "login",
   "momp",

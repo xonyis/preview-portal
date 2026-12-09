@@ -271,28 +271,11 @@ export async function createDokployApplication(input: {
       railpackVersion: null,
     });
 
+    // Pas de domaine Dokploy sur l’app client : Traefik enverrait /{slug} au conteneur
+    // (CSS relatifs cassés). Le portail proxifie espace.sofyis.com/{slug}/ avec rewrite.
     const base = previewBase();
-    let previewHost: string | null = null;
-    let publicUrl: string | null = null;
-    if (base) {
-      const path = `/${slug}`;
-      await dokploy(config, "domain.create", {
-        host: base.host,
-        path,
-        port: upstreamPort,
-        https: base.https,
-        // Même hôte que le portail : le certificat est déjà sur espace.sofyis.com
-        certificateType: "none",
-        applicationId,
-        domainType: "application",
-        stripPath: true,
-        internalPath: "/",
-        forwardAuthEnabled: false,
-      });
-      // Slash final : les assets relatifs (styles.css) restent sous /{slug}/
-      previewHost = `${base.host}${path}`;
-      publicUrl = `${base.origin}${path}/`;
-    }
+    const previewHost = base ? `${base.host}/${slug}` : null;
+    const publicUrl = base ? `${base.origin}/${slug}/` : null;
 
     await dokploy(config, "application.deploy", {
       applicationId,
