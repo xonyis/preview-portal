@@ -102,7 +102,7 @@ function readString(payload: unknown, key: string) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-async function dokploy(config: DokployConfig, path: string, body?: unknown, method = "POST") {
+async function dokploy(config: DokployConfig, path: string, body?: unknown, method = "POST", timeoutMs = 20_000) {
   const response = await fetch(`${config.baseUrl}/api/${path}`, {
     method,
     headers: {
@@ -111,7 +111,7 @@ async function dokploy(config: DokployConfig, path: string, body?: unknown, meth
       ...(body === undefined ? {} : { "content-type": "application/json" }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(20_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await response.text();
   let payload: unknown = null;
@@ -264,7 +264,7 @@ export async function createDokployApplication(input: {
     await dokploy(config, "application.saveBuildType", {
       applicationId,
       buildType,
-      dockerfile: "Dockerfile",
+      dockerfile: buildType === "nixpacks" ? "Dockerfile" : null,
       dockerContextPath: null,
       dockerBuildStage: null,
       herokuVersion: null,
@@ -277,10 +277,8 @@ export async function createDokployApplication(input: {
     const previewHost = base ? `${base.host}/preview/${slug}` : null;
     const publicUrl = base ? `${base.origin}/preview/${slug}/` : null;
 
-    await dokploy(config, "application.deploy", {
-      applicationId,
-      title: input.name,
-    });
+    // Dokploy met le déploiement en file (mémoire) : on vérifie qu’un job apparaît, sinon on relance.
+    await ensureDeploymentQueued(config, applicationId, input.name);
 
     return {
       applicationId,
@@ -295,6 +293,50 @@ export async function createDokployApplication(input: {
     console.error(error instanceof Error ? error.message : "dokploy");
     return { error: publicMessage(error) };
   }
+}
+
+async function sleep(ms: number) {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function countDeployments(config: DokployConfig, applicationId: string) {
+  try {
+    const payload = await dokploy(
+      config,
+      `deployment.all?applicationId=${encodeURIComponent(applicationId)}`,
+      undefined,
+      "GET",
+    );
+    return asDeployments(payload).length;
+  } catch {
+    return 0;
+  }
+}
+
+async function ensureDeploymentQueued(config: DokployConfig, applicationId: string, title: string) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    await dokploy(
+      config,
+      "application.deploy",
+      {
+        applicationId,
+        title: attempt === 1 ? title : `${title} (relance ${attempt})`,
+      },
+      "POST",
+      45_000,
+    );
+
+    for (let poll = 0; poll < 6; poll += 1) {
+      await sleep(1_500);
+      if ((await countDeployments(config, applicationId)) > 0) {
+        return;
+      }
+    }
+  }
+
+  throw new Error(
+    "Dokploy a accepté le déploiement mais aucun build n’est apparu. Cliquez Deploy dans Dokploy ou vérifiez la file (Overview → Deployments).",
+  );
 }
 
 export async function deleteDokployApplication(applicationId: string): Promise<{ ok: true } | { error: string }> {

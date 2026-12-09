@@ -43,7 +43,7 @@ export function CreateProjectForm() {
           autoComplete="off"
           hint="Preview commentée sur /preview/{slug}/ après déploiement."
         />
-        <Field dark label="Branche" name="branch" defaultValue="master" autoComplete="off" />
+        <Field dark label="Branche" name="branch" defaultValue="main" autoComplete="off" hint="Souvent main (pas master)." />
       </div>
 
       <fieldset className="mt-8">
