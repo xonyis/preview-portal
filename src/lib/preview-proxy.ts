@@ -1,4 +1,5 @@
 import { SESSION_COOKIE } from "@/lib/constants";
+import { publicRequestUrl } from "@/lib/portal-url";
 
 const HOP_BY_HOP = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"];
 
@@ -71,7 +72,7 @@ function injectAnnotations(html: string, slug: string, prefix: string) {
 
 export async function proxyPreview(request: Request, slug: string, path: string[] | undefined, upstreamUrl: string) {
   const upstream = new URL(upstreamUrl);
-  const requestUrl = new URL(request.url);
+  const requestUrl = publicRequestUrl(request);
   const prefix = projectMountPath(slug, requestUrl);
   const segments = (path ?? []).filter((segment) => segment.length > 0);
 

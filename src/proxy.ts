@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { SESSION_COOKIE } from "@/lib/constants";
+import { portalOrigin } from "@/lib/portal-url";
 import { decryptSession, type Role } from "@/lib/session-token";
 import { isReservedSlug } from "@/lib/validators";
 
@@ -11,6 +12,10 @@ function home(role: Role) {
 
 function firstSegment(pathname: string) {
   return pathname.split("/").filter(Boolean)[0] ?? "";
+}
+
+function redirectTo(request: NextRequest, path: string) {
+  return NextResponse.redirect(new URL(path, portalOrigin(request)));
 }
 
 export async function proxy(request: NextRequest) {
@@ -23,42 +28,41 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname === "/") {
-    return NextResponse.redirect(new URL(session ? home(session.role) : "/login", request.url));
+    return redirectTo(request, session ? home(session.role) : "/login");
   }
 
   if (pathname.startsWith("/admin")) {
     if (!session) {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return redirectTo(request, "/login");
     }
     if (session.role !== "OWNER") {
-      return NextResponse.redirect(new URL("/espace", request.url));
+      return redirectTo(request, "/espace");
     }
   }
 
   if (pathname.startsWith("/preview")) {
     if (!session) {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return redirectTo(request, "/login");
     }
   }
 
-  // Preview projet : /{slug}/… (hors routes réservées du portail)
   if (segment && !isReservedSlug(segment) && !segment.startsWith("_")) {
     if (!session) {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return redirectTo(request, "/login");
     }
   }
 
   if (pathname.startsWith("/espace")) {
     if (!session) {
-      return NextResponse.redirect(new URL("/login", request.url));
+      return redirectTo(request, "/login");
     }
     if (session.role !== "CLIENT") {
-      return NextResponse.redirect(new URL("/admin", request.url));
+      return redirectTo(request, "/admin");
     }
   }
 
   if (pathname === "/login" && session) {
-    return NextResponse.redirect(new URL(home(session.role), request.url));
+    return redirectTo(request, home(session.role));
   }
 
   return NextResponse.next();

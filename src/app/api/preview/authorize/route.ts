@@ -5,11 +5,8 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { accessToPreviewHost } from "@/lib/data";
 import type { CurrentUser } from "@/lib/auth";
+import { portalOrigin, portalUrl } from "@/lib/portal-url";
 import { getSession } from "@/lib/session";
-
-function portalOrigin(request: Request) {
-  return process.env.APP_URL || new URL(request.url).origin;
-}
 
 function previewHost(request: Request) {
   const forwarded = request.headers.get("x-forwarded-host") ?? "";
@@ -17,7 +14,7 @@ function previewHost(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const login = new URL("/login", portalOrigin(request));
+  const login = portalUrl(request, "/login");
   const session = await getSession();
   if (!session) {
     return NextResponse.redirect(login);
@@ -59,5 +56,5 @@ export async function GET(request: Request) {
     return new NextResponse(null, { status: 404 });
   }
 
-  return NextResponse.redirect(new URL("/espace", portalOrigin(request)));
+  return NextResponse.redirect(portalUrl(request, "/espace"));
 }

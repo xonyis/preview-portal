@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
 import { findPreviewProject } from "@/lib/data";
+import { portalUrl } from "@/lib/portal-url";
 import { previewNotReady, proxyPreview } from "@/lib/preview-proxy";
 
 export async function handleProjectPreview(
@@ -13,7 +14,7 @@ export async function handleProjectPreview(
   const project = await findPreviewProject(user, slug);
 
   if (project === "forbidden") {
-    return NextResponse.redirect(new URL("/espace", request.url));
+    return NextResponse.redirect(portalUrl(request, "/espace"));
   }
   if (!project) {
     return new Response("Projet introuvable.", { status: 404 });
