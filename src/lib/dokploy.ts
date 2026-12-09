@@ -209,12 +209,15 @@ async function githubId(config: DokployConfig) {
   return providers[0]?.githubId ?? null;
 }
 
+export type DokployBuildType = "static" | "nixpacks";
+
 export async function createDokployApplication(input: {
   name: string;
   slug: string;
   owner: string;
   repository: string;
   branch: string;
+  buildType?: DokployBuildType;
 }): Promise<CreatedApplication | { error: string }> {
   const config = dokployConfig();
   if ("error" in config) {
@@ -225,6 +228,10 @@ export async function createDokployApplication(input: {
   if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
     return { error: "Slug invalide pour le domaine Dokploy." };
   }
+
+  // HTML / assets → static:80. Next.js / Node → nixpacks:3000.
+  const buildType: DokployBuildType = input.buildType === "nixpacks" ? "nixpacks" : "static";
+  const upstreamPort = buildType === "static" ? 80 : 3000;
 
   let applicationId: string | null = null;
   try {
@@ -256,7 +263,7 @@ export async function createDokployApplication(input: {
     });
     await dokploy(config, "application.saveBuildType", {
       applicationId,
-      buildType: "nixpacks",
+      buildType,
       dockerfile: "Dockerfile",
       dockerContextPath: null,
       dockerBuildStage: null,
@@ -272,8 +279,9 @@ export async function createDokployApplication(input: {
       await dokploy(config, "domain.create", {
         host: base.host,
         path,
-        port: 3000,
+        port: upstreamPort,
         https: base.https,
+        // Même hôte que le portail : le certificat est déjà sur espace.sofyis.com
         certificateType: "none",
         applicationId,
         domainType: "application",
@@ -292,7 +300,7 @@ export async function createDokployApplication(input: {
 
     return {
       applicationId,
-      upstreamUrl: `http://${appName}:3000`,
+      upstreamUrl: `http://${appName}:${upstreamPort}`,
       previewHost,
       publicUrl,
     };
