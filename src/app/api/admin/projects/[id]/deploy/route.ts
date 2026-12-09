@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { projects } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
 import {
-  ensureDokploySlugDomain,
+  ensurePortalSlugRoute,
   latestDeploymentStatus,
   listDeployments,
   readDeploymentLogs,
@@ -69,12 +69,9 @@ export async function GET(_request: Request, { params }: Params) {
   }
 
   let previewHost = project.previewHost;
-  const portMatch = project.upstreamUrl?.match(/:(\d+)\s*$/);
-  const port = portMatch ? Number(portMatch[1]) : 80;
-  const domain = await ensureDokploySlugDomain({
+  const domain = await ensurePortalSlugRoute({
     applicationId: project.dokployApplicationId,
     slug: project.slug,
-    port: Number.isFinite(port) ? port : 80,
   });
   if (!("error" in domain) && !("skipped" in domain)) {
     previewHost = domain.previewHost;

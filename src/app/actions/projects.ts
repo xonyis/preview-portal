@@ -10,7 +10,7 @@ import { requireOwner } from "@/lib/auth";
 import {
   createDokployApplication,
   deleteDokployApplication,
-  ensureDokploySlugDomain,
+  ensurePortalSlugRoute,
   latestDeploymentStatus,
   listDeployments,
   readDeploymentLogs,
@@ -142,12 +142,9 @@ export async function syncProjectDeploy(projectId: string) {
   }
 
   let previewHost = project.previewHost;
-  const portMatch = project.upstreamUrl?.match(/:(\d+)\s*$/);
-  const port = portMatch ? Number(portMatch[1]) : 80;
-  const domain = await ensureDokploySlugDomain({
+  const domain = await ensurePortalSlugRoute({
     applicationId: project.dokployApplicationId,
     slug: project.slug,
-    port: Number.isFinite(port) ? port : 80,
   });
   if (!("error" in domain) && !("skipped" in domain)) {
     previewHost = domain.previewHost;

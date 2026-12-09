@@ -41,7 +41,7 @@ export function CreateProjectForm() {
           required
           placeholder="https://github.com/compte/depot"
           autoComplete="off"
-          hint="Preview commentée sur /preview/{slug}/ après déploiement."
+          hint="Preview commentée sur /{slug} après déploiement."
         />
         <Field dark label="Branche" name="branch" defaultValue="main" autoComplete="off" hint="Souvent main (pas master)." />
       </div>

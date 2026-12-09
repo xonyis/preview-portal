@@ -146,7 +146,7 @@ async function EspaceContent() {
                   style={{ animationDelay: `${220 + index * 100}ms` }}
                 >
                   {isOnline ? (
-                    <a href={`/preview/${project.slug}/`} className={className} aria-label={`Ouvrir la preview de ${project.name}`}>
+                    <a href={`/${project.slug}`} className={className} aria-label={`Ouvrir la preview de ${project.name}`}>
                       {content}
                     </a>
                   ) : (

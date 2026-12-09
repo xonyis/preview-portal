@@ -64,32 +64,38 @@ function rewriteHtml(html: string, slug: string, prefix: string) {
     );
 }
 
+/** Base URL = assets relatifs (css, img) OK même si l’URL n’a pas de slash final. */
+function injectBaseHref(html: string, prefix: string) {
+  const base = `<base href="${prefix}/">`;
+  const cleaned = html.replace(/<base\b[^>]*>/gi, "");
+  if (/<head[^>]*>/i.test(cleaned)) {
+    return cleaned.replace(/<head[^>]*>/i, (open) => `${open}${base}`);
+  }
+  if (/<html[^>]*>/i.test(cleaned)) {
+    return cleaned.replace(/<html[^>]*>/i, (open) => `${open}<head>${base}</head>`);
+  }
+  return `${base}${cleaned}`;
+}
+
 function injectAnnotations(html: string, slug: string, prefix: string) {
   if (!/<html[\s>]|<body[\s>]/i.test(html)) {
     return html;
   }
 
   const stripped = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']content-security-policy["'][^>]*>/gi, "");
+  const withBase = injectBaseHref(stripped, prefix);
   const tag = `<script src="/momp/preview-annotations.js?slug=${encodeURIComponent(slug)}&prefix=${encodeURIComponent(prefix)}" defer></script>`;
-  if (/<\/body>/i.test(stripped)) {
-    return stripped.replace(/<\/body>/i, `${tag}</body>`);
+  if (/<\/body>/i.test(withBase)) {
+    return withBase.replace(/<\/body>/i, `${tag}</body>`);
   }
-  return `${stripped}${tag}`;
+  return `${withBase}${tag}`;
 }
 
 export async function proxyPreview(request: Request, slug: string, path: string[] | undefined, upstreamUrl: string) {
   const upstream = new URL(upstreamUrl);
   const requestUrl = publicRequestUrl(request);
-  const publicPath = request.headers.get("x-public-pathname") ?? requestUrl.pathname;
   const prefix = projectMountPath(slug, request, requestUrl);
   const segments = (path ?? []).filter((segment) => segment.length > 0);
-
-  // Assets relatifs (styles.css) : sans slash final → résolus hors /{slug}.
-  if (segments.length === 0 && request.method === "GET" && !publicPath.endsWith("/")) {
-    const withSlash = new URL(requestUrl);
-    withSlash.pathname = `${publicPath}/`;
-    return Response.redirect(withSlash, 308);
-  }
 
   const suffix = segments.map((segment) => encodeURIComponent(segment)).join("/");
   const target = new URL(upstream);
