@@ -10,6 +10,14 @@ type DokployConfig = {
 type CreatedApplication = {
   applicationId: string;
   upstreamUrl: string;
+  previewHost: string | null;
+  publicUrl: string | null;
+};
+
+type PreviewBase = {
+  host: string;
+  https: boolean;
+  origin: string;
 };
 
 function dokployConfig(): DokployConfig | { error: string } {
@@ -34,6 +42,43 @@ function dokployConfig(): DokployConfig | { error: string } {
   }
 
   return { baseUrl, apiKey, environmentId, ...(githubId ? { githubId } : {}) };
+}
+
+/** Hôte public du portail (APP_URL ou PREVIEW_BASE_HOST), ex. testpreview-….traefik.me */
+function previewBase(): PreviewBase | null {
+  const explicit = (process.env.PREVIEW_BASE_HOST ?? "").trim().toLowerCase().replace(/:\d+$/, "");
+  const appUrl = (process.env.APP_URL ?? "").trim();
+
+  if (explicit) {
+    if (explicit === "localhost" || explicit === "127.0.0.1") {
+      return null;
+    }
+    const https = (process.env.APP_URL ?? "").startsWith("https://");
+    return {
+      host: explicit,
+      https,
+      origin: `${https ? "https" : "http"}://${explicit}`,
+    };
+  }
+
+  if (!appUrl) {
+    return null;
+  }
+
+  try {
+    const url = new URL(appUrl);
+    const host = url.hostname.toLowerCase();
+    if (!host || host === "localhost" || host === "127.0.0.1") {
+      return null;
+    }
+    return {
+      host,
+      https: url.protocol === "https:",
+      origin: url.origin,
+    };
+  } catch {
+    return null;
+  }
 }
 
 function publicMessage(error: unknown) {
@@ -166,6 +211,7 @@ async function githubId(config: DokployConfig) {
 
 export async function createDokployApplication(input: {
   name: string;
+  slug: string;
   owner: string;
   repository: string;
   branch: string;
@@ -173,6 +219,11 @@ export async function createDokployApplication(input: {
   const config = dokployConfig();
   if ("error" in config) {
     return config;
+  }
+
+  const slug = input.slug.trim().toLowerCase();
+  if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    return { error: "Slug invalide pour le domaine Dokploy." };
   }
 
   let applicationId: string | null = null;
@@ -212,12 +263,39 @@ export async function createDokployApplication(input: {
       herokuVersion: null,
       railpackVersion: null,
     });
+
+    const base = previewBase();
+    let previewHost: string | null = null;
+    let publicUrl: string | null = null;
+    if (base) {
+      const path = `/${slug}`;
+      await dokploy(config, "domain.create", {
+        host: base.host,
+        path,
+        port: 3000,
+        https: base.https,
+        certificateType: "none",
+        applicationId,
+        domainType: "application",
+        stripPath: true,
+        internalPath: "/",
+        forwardAuthEnabled: false,
+      });
+      previewHost = `${base.host}${path}`;
+      publicUrl = `${base.origin}${path}`;
+    }
+
     await dokploy(config, "application.deploy", {
       applicationId,
       title: input.name,
     });
 
-    return { applicationId, upstreamUrl: `http://${appName}:3000` };
+    return {
+      applicationId,
+      upstreamUrl: `http://${appName}:3000`,
+      previewHost,
+      publicUrl,
+    };
   } catch (error) {
     if (applicationId) {
       await dokploy(config, "application.delete", { applicationId }).catch(() => undefined);

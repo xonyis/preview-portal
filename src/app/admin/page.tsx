@@ -116,6 +116,17 @@ async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-3">
                         <dt className="w-20 shrink-0 text-xs font-semibold tracking-[0.14em] text-muted uppercase">
+                          Domaine
+                        </dt>
+                        <dd className="min-w-0 break-all font-medium">
+                          {project.previewHost ? `/${project.slug}` : "Pas encore créé."}
+                          {project.previewHost ? (
+                            <span className="mt-1 block text-xs font-normal text-muted">{project.previewHost}</span>
+                          ) : null}
+                        </dd>
+                      </div>
+                      <div className="flex flex-wrap items-baseline gap-x-3">
+                        <dt className="w-20 shrink-0 text-xs font-semibold tracking-[0.14em] text-muted uppercase">
                           Source
                         </dt>
                         <dd className="min-w-0 break-all text-muted">

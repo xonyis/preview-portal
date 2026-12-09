@@ -42,7 +42,7 @@ export function CreateProjectForm() {
           required
           placeholder="https://github.com/compte/depot"
           autoComplete="off"
-          hint="Le portail crée l’application dans Dokploy et lance le déploiement. Aucun domaine public."
+          hint="Dokploy : app + domaine {hôte-portail}/{slug}, puis déploiement."
         />
         <Field dark label="Branche" name="branch" defaultValue="master" autoComplete="off" />
       </div>

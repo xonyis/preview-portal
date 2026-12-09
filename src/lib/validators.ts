@@ -1,3 +1,16 @@
+/** Chemins déjà pris par le portail — un domaine Dokploy /{slug} les casserait. */
+const RESERVED_SLUGS = new Set([
+  "admin",
+  "api",
+  "auth",
+  "espace",
+  "login",
+  "momp",
+  "preview",
+  "favicon.ico",
+  "_next",
+]);
+
 export function normalizeSlug(value: string) {
   return value
     .trim()
@@ -7,6 +20,10 @@ export function normalizeSlug(value: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
+}
+
+export function isReservedSlug(slug: string) {
+  return RESERVED_SLUGS.has(slug);
 }
 
 export function parseGithubRepo(value: string): { owner: string; repository: string } | { error: string } {

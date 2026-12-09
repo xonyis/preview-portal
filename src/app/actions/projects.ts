@@ -16,7 +16,7 @@ import {
   redeployApplication,
 } from "@/lib/dokploy";
 import { isUniqueViolation } from "@/lib/db-error";
-import { normalizeBranch, normalizeSlug, parseGithubRepo } from "@/lib/validators";
+import { isReservedSlug, normalizeBranch, normalizeSlug, parseGithubRepo } from "@/lib/validators";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 
@@ -43,6 +43,9 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
   if (!slug) {
     return { error: "Indiquez un slug, par exemple atelier-nord." };
   }
+  if (isReservedSlug(slug)) {
+    return { error: `Le slug « ${slug} » est réservé par le portail.` };
+  }
   if ("error" in repo) {
     return { error: repo.error };
   }
@@ -58,6 +61,7 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
 
   const created = await createDokployApplication({
     name,
+    slug,
     owner: repo.owner,
     repository: repo.repository,
     branch,
@@ -70,6 +74,7 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
     await db.insert(projects).values({
       name,
       slug,
+      previewHost: created.previewHost,
       upstreamUrl: created.upstreamUrl,
       dokployApplicationId: created.applicationId,
       deployStatus: "deploying",
