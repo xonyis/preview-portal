@@ -37,11 +37,16 @@ function dokployConfig(): DokployConfig | { error: string } {
 }
 
 function publicMessage(error: unknown) {
-  const message = error instanceof Error ? error.message : "";
-  if (message && message.length < 320 && !/api[_-]?key|token|secret|password/i.test(message)) {
-    return `Dokploy : ${message}`;
+  const raw = error instanceof Error ? error.message : String(error ?? "");
+  const scrubbed = raw
+    .replace(/x-api-key[:\s=]+[^\s,]+/gi, "[redacted]")
+    .replace(/(api[_-]?key|token|secret|password)[=:\s]+[^\s,]+/gi, "$1=[redacted]")
+    .trim();
+  if (!scrubbed) {
+    return "Dokploy n’a pas pu créer l’application.";
   }
-  return "Dokploy n’a pas pu créer l’application.";
+  const short = scrubbed.length > 280 ? `${scrubbed.slice(0, 277)}…` : scrubbed;
+  return `Dokploy : ${short}`;
 }
 
 function readString(payload: unknown, key: string) {
