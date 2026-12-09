@@ -116,10 +116,13 @@ async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-3">
                         <dt className="w-20 shrink-0 text-xs font-semibold tracking-[0.14em] text-muted uppercase">
-                          Public
+                          Domaine
                         </dt>
-                        <dd className="min-w-0 break-all text-muted">
-                          /{project.slug}/ sans commentaires si un domaine Dokploy l’intercepte
+                        <dd className="min-w-0 break-all font-medium">
+                          /{project.slug}/
+                          {project.previewHost ? (
+                            <span className="mt-1 block text-xs font-normal text-muted">{project.previewHost}/</span>
+                          ) : null}
                         </dd>
                       </div>
                       <div className="flex flex-wrap items-baseline gap-x-3">

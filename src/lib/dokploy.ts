@@ -271,11 +271,16 @@ export async function createDokployApplication(input: {
       railpackVersion: null,
     });
 
-    // Pas de domaine Dokploy path sur l’app client : Traefik prioritiserait le conteneur
-    // et contournerait le proxy portail (plus de commentaires). Preview = /preview/{slug}/.
-    const base = previewBase();
-    const previewHost = base ? `${base.host}/preview/${slug}` : null;
-    const publicUrl = base ? `${base.origin}/preview/${slug}/` : null;
+    // Domaine public espace.sofyis.com/{slug} (site nu).
+    // Commentaires = /preview/{slug}/ via le portail (ne passe pas par ce domaine).
+    const domain = await ensureDokploySlugDomain({
+      applicationId,
+      slug,
+      port: upstreamPort,
+    });
+    if ("error" in domain) {
+      throw new Error(domain.error.replace(/^Dokploy\s*:\s*/i, ""));
+    }
 
     // Dokploy met le déploiement en file (mémoire) : on vérifie qu’un job apparaît, sinon on relance.
     await ensureDeploymentQueued(config, applicationId, input.name);
@@ -283,14 +288,73 @@ export async function createDokployApplication(input: {
     return {
       applicationId,
       upstreamUrl: `http://${appName}:${upstreamPort}`,
-      previewHost,
-      publicUrl,
+      previewHost: "skipped" in domain ? null : domain.previewHost,
+      publicUrl: "skipped" in domain ? null : domain.publicUrl,
     };
   } catch (error) {
     if (applicationId) {
       await dokploy(config, "application.delete", { applicationId }).catch(() => undefined);
     }
     console.error(error instanceof Error ? error.message : "dokploy");
+    return { error: publicMessage(error) };
+  }
+}
+
+export async function ensureDokploySlugDomain(input: {
+  applicationId: string;
+  slug: string;
+  port: number;
+}): Promise<{ previewHost: string; publicUrl: string } | { error: string } | { skipped: true }> {
+  const config = dokployConfig();
+  if ("error" in config) {
+    return config;
+  }
+
+  const base = previewBase();
+  if (!base) {
+    return { skipped: true };
+  }
+
+  const slug = input.slug.trim().toLowerCase();
+  const path = `/${slug}`;
+  const previewHost = `${base.host}${path}`;
+  const publicUrl = `${base.origin}${path}/`;
+
+  try {
+    const existing = await dokploy(
+      config,
+      `domain.byApplicationId?applicationId=${encodeURIComponent(input.applicationId)}`,
+      undefined,
+      "GET",
+    );
+    const list = Array.isArray(existing) ? existing : [];
+    const already = list.some((item) => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+      const host = readString(item, "host")?.toLowerCase();
+      const itemPath = readString(item, "path") || "/";
+      return host === base.host && itemPath.replace(/\/$/, "") === path;
+    });
+    if (already) {
+      return { previewHost, publicUrl };
+    }
+
+    await dokploy(config, "domain.create", {
+      host: base.host,
+      path,
+      port: input.port,
+      https: base.https,
+      certificateType: "none",
+      applicationId: input.applicationId,
+      domainType: "application",
+      stripPath: true,
+      internalPath: "/",
+      forwardAuthEnabled: false,
+    });
+    return { previewHost, publicUrl };
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "dokploy-domain");
     return { error: publicMessage(error) };
   }
 }

@@ -10,6 +10,7 @@ import { requireOwner } from "@/lib/auth";
 import {
   createDokployApplication,
   deleteDokployApplication,
+  ensureDokploySlugDomain,
   latestDeploymentStatus,
   listDeployments,
   readDeploymentLogs,
@@ -112,6 +113,9 @@ export async function syncProjectDeploy(projectId: string) {
   const [project] = await db
     .select({
       id: projects.id,
+      slug: projects.slug,
+      upstreamUrl: projects.upstreamUrl,
+      previewHost: projects.previewHost,
       dokployApplicationId: projects.dokployApplicationId,
       deployStatus: projects.deployStatus,
     })
@@ -137,11 +141,24 @@ export async function syncProjectDeploy(projectId: string) {
     }
   }
 
+  let previewHost = project.previewHost;
+  const portMatch = project.upstreamUrl?.match(/:(\d+)\s*$/);
+  const port = portMatch ? Number(portMatch[1]) : 80;
+  const domain = await ensureDokploySlugDomain({
+    applicationId: project.dokployApplicationId,
+    slug: project.slug,
+    port: Number.isFinite(port) ? port : 80,
+  });
+  if (!("error" in domain) && !("skipped" in domain)) {
+    previewHost = domain.previewHost;
+  }
+
   await db
     .update(projects)
     .set({
       deployStatus: latest.status,
       deployError: latest.status === "failed" ? latest.errorMessage : null,
+      previewHost,
       lastSyncedAt: new Date(),
     })
     .where(eq(projects.id, project.id));
