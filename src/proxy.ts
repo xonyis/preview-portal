@@ -40,18 +40,6 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (pathname.startsWith("/preview")) {
-    if (!session) {
-      return redirectTo(request, "/login");
-    }
-  }
-
-  if (segment && !isReservedSlug(segment) && !segment.startsWith("_")) {
-    if (!session) {
-      return redirectTo(request, "/login");
-    }
-  }
-
   if (pathname.startsWith("/espace")) {
     if (!session) {
       return redirectTo(request, "/login");
@@ -65,6 +53,30 @@ export async function proxy(request: NextRequest) {
     return redirectTo(request, home(session.role));
   }
 
+  // Preview projet en URL publique /{slug}/… → rewrite interne /preview/{slug}/…
+  // (évite qu’un route.ts catch-all intercepte /momp, /brand, etc.)
+  if (
+    segment &&
+    !isReservedSlug(segment) &&
+    !segment.startsWith("_") &&
+    !pathname.startsWith("/preview/")
+  ) {
+    if (!session) {
+      return redirectTo(request, "/login");
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = `/preview${pathname}`;
+    const headers = new Headers(request.headers);
+    headers.set("x-public-pathname", pathname);
+    return NextResponse.rewrite(url, { request: { headers } });
+  }
+
+  if (pathname.startsWith("/preview")) {
+    if (!session) {
+      return redirectTo(request, "/login");
+    }
+  }
+
   return NextResponse.next();
 }
 
@@ -75,6 +87,7 @@ export const config = {
     "/admin/:path*",
     "/espace",
     "/espace/:path*",
+    "/preview",
     "/preview/:path*",
     "/login",
     "/auth/fin",

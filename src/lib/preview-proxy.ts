@@ -3,12 +3,18 @@ import { publicRequestUrl } from "@/lib/portal-url";
 
 const HOP_BY_HOP = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"];
 
-/** Préfixe public du site proxifié : /batiso ou /preview/batiso */
-export function projectMountPath(slug: string, requestUrl: URL) {
+/** Préfixe public du site proxifié (URL navigateur) : /batiso ou /preview/batiso */
+export function projectMountPath(slug: string, request: Request, requestUrl: URL) {
   const root = `/${encodeURIComponent(slug)}`;
   const nested = `/preview/${encodeURIComponent(slug)}`;
-  const path = requestUrl.pathname;
-  if (path === nested || path.startsWith(`${nested}/`)) {
+  const publicPath = request.headers.get("x-public-pathname") ?? requestUrl.pathname;
+  if (publicPath === nested || publicPath.startsWith(`${nested}/`)) {
+    return nested;
+  }
+  if (publicPath === root || publicPath.startsWith(`${root}/`)) {
+    return root;
+  }
+  if (requestUrl.pathname === nested || requestUrl.pathname.startsWith(`${nested}/`)) {
     return nested;
   }
   return root;
@@ -45,8 +51,9 @@ function rewriteSetCookies(headers: Headers, prefix: string) {
 
 function rewriteHtml(html: string, slug: string, prefix: string) {
   const escapedSlug = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Ne jamais réécrire les assets du portail (/momp, /brand, /api, /_next…)
   const absolute = new RegExp(
-    `(\\s(?:href|src|action|poster)\\s*=\\s*)(["'])\\/(?!\\/|preview\\/|${escapedSlug}\\/)`,
+    `(\\s(?:href|src|action|poster)\\s*=\\s*)(["'])\\/(?!\\/|preview\\/|${escapedSlug}\\/|momp\\/|brand\\/|api\\/|_next\\/)`,
     "gi",
   );
   return html
@@ -73,13 +80,14 @@ function injectAnnotations(html: string, slug: string, prefix: string) {
 export async function proxyPreview(request: Request, slug: string, path: string[] | undefined, upstreamUrl: string) {
   const upstream = new URL(upstreamUrl);
   const requestUrl = publicRequestUrl(request);
-  const prefix = projectMountPath(slug, requestUrl);
+  const publicPath = request.headers.get("x-public-pathname") ?? requestUrl.pathname;
+  const prefix = projectMountPath(slug, request, requestUrl);
   const segments = (path ?? []).filter((segment) => segment.length > 0);
 
   // Assets relatifs (styles.css) : sans slash final → résolus hors /{slug}.
-  if (segments.length === 0 && request.method === "GET" && !requestUrl.pathname.endsWith("/")) {
+  if (segments.length === 0 && request.method === "GET" && !publicPath.endsWith("/")) {
     const withSlash = new URL(requestUrl);
-    withSlash.pathname = `${requestUrl.pathname}/`;
+    withSlash.pathname = `${publicPath}/`;
     return Response.redirect(withSlash, 308);
   }
 

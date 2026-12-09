@@ -1,13 +1,8 @@
-import { NextResponse } from "next/server";
-
-import { portalUrl } from "@/lib/portal-url";
+import { handleProjectPreview } from "@/lib/preview-handler";
 
 async function handle(request: Request, context: { params: Promise<{ slug: string; path?: string[] }> }) {
   const { slug, path } = await context.params;
-  const suffix = (path ?? []).filter(Boolean).map(encodeURIComponent).join("/");
-  const target = portalUrl(request, `/${encodeURIComponent(slug)}${suffix ? `/${suffix}` : "/"}`);
-  target.search = new URL(request.url).search;
-  return NextResponse.redirect(target, 308);
+  return handleProjectPreview(request, slug, path);
 }
 
 export const GET = handle;
