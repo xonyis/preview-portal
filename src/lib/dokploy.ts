@@ -271,11 +271,11 @@ export async function createDokployApplication(input: {
       railpackVersion: null,
     });
 
-    // Pas de domaine Dokploy sur l’app client : Traefik enverrait /{slug} au conteneur
-    // (CSS relatifs cassés). Le portail proxifie espace.sofyis.com/{slug}/ avec rewrite.
+    // Pas de domaine Dokploy path sur l’app client : Traefik prioritiserait le conteneur
+    // et contournerait le proxy portail (plus de commentaires). Preview = /preview/{slug}/.
     const base = previewBase();
-    const previewHost = base ? `${base.host}/${slug}` : null;
-    const publicUrl = base ? `${base.origin}/${slug}/` : null;
+    const previewHost = base ? `${base.host}/preview/${slug}` : null;
+    const publicUrl = base ? `${base.origin}/preview/${slug}/` : null;
 
     await dokploy(config, "application.deploy", {
       applicationId,
