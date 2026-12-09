@@ -75,12 +75,6 @@ export async function proxy(request: NextRequest) {
     if (!session) {
       return redirectTo(request, "/login");
     }
-    // Canonique : /{slug} (pas /preview/{slug})
-    const rest = pathname.slice("/preview".length) || "/";
-    const previewSlug = rest.split("/").filter(Boolean)[0] ?? "";
-    if (previewSlug && !isReservedSlug(previewSlug)) {
-      return redirectTo(request, rest);
-    }
   }
 
   return NextResponse.next();

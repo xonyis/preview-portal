@@ -137,10 +137,19 @@ export async function proxyPreview(request: Request, slug: string, path: string[
   try {
     upstreamResponse = await fetch(target, init);
   } catch {
-    return new Response("Le site du projet ne répond pas.", {
-      status: 502,
-      headers: { "content-type": "text/plain; charset=utf-8" },
-    });
+    // Conteneur static:80 vs nixpacks:3000 — on tente l’autre port une fois.
+    const fallbackPort = target.port === "3000" ? "80" : "3000";
+    const fallback = new URL(target);
+    fallback.port = fallbackPort;
+    try {
+      upstreamResponse = await fetch(fallback, init);
+      target.port = fallbackPort;
+    } catch {
+      return new Response("Le site du projet ne répond pas.", {
+        status: 502,
+        headers: { "content-type": "text/plain; charset=utf-8" },
+      });
+    }
   }
 
   const responseHeaders = new Headers(upstreamResponse.headers);

@@ -5,10 +5,11 @@ import { getDb } from "@/db";
 import { projects } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
 import {
-  ensurePortalSlugRoute,
+  ensureDokploySlugDomain,
   latestDeploymentStatus,
   listDeployments,
   readDeploymentLogs,
+  resolveDokployUpstream,
 } from "@/lib/dokploy";
 
 type Params = { params: Promise<{ id: string }> };
@@ -69,9 +70,17 @@ export async function GET(_request: Request, { params }: Params) {
   }
 
   let previewHost = project.previewHost;
-  const domain = await ensurePortalSlugRoute({
+  let upstreamUrl = project.upstreamUrl;
+  const upstream = await resolveDokployUpstream(project.dokployApplicationId);
+  const port = !("error" in upstream) ? upstream.port : 80;
+  if (!("error" in upstream)) {
+    upstreamUrl = upstream.upstreamUrl;
+  }
+
+  const domain = await ensureDokploySlugDomain({
     applicationId: project.dokployApplicationId,
     slug: project.slug,
+    port,
   });
   if (!("error" in domain) && !("skipped" in domain)) {
     previewHost = domain.previewHost;
@@ -83,6 +92,7 @@ export async function GET(_request: Request, { params }: Params) {
       deployStatus: latest.status,
       deployError: latest.status === "failed" ? latest.errorMessage : null,
       previewHost,
+      upstreamUrl,
       lastSyncedAt: new Date(),
     })
     .where(eq(projects.id, project.id));

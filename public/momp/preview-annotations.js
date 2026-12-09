@@ -45,8 +45,7 @@
     hoverId: null,
   };
 
-  const MARGIN_WIDTH = 280;
-  const MARGIN_GAP = 10;
+  const PIN_SIZE = 28;
   const MOBILE_MAX = 767;
 
   // Les @font-face ne fonctionnent pas dans un shadow DOM : on déclare la police dans le document.
@@ -119,58 +118,38 @@
       .highlight .corner.bl { bottom: -2px; left: -2px; border-bottom-width: 3px; border-left-width: 3px; }
       .highlight .corner.br { bottom: -2px; right: -2px; border-bottom-width: 3px; border-right-width: 3px; }
 
-      .dock, .composer, .detail, .panel, .tour, .help, .margin, .margin-card { pointer-events: auto; }
+      .dock, .composer, .detail, .panel, .tour, .help, .margin, .margin-pin { pointer-events: auto; }
 
-      /* Marge style Word — colonne gauche */
+      /* Pins flottants — n’altèrent pas la largeur du site */
       .margin {
-        position: fixed; top: 0; left: 0; bottom: 0; width: 280px; z-index: 2;
+        position: fixed; inset: 0; z-index: 2;
         pointer-events: none; font-family: var(--sans);
       }
       .margin[data-empty="true"] { display: none; }
-      .margin-card {
-        position: fixed; left: 12px; width: 256px; padding: 12px 12px 12px 14px;
-        border: 2px solid var(--ink); border-left: 4px solid var(--ink); border-radius: 16px;
-        background: #fff; color: var(--ink);
-        box-shadow: 3px 3px 0 0 var(--ink); text-align: left; cursor: pointer;
-        transition: border-color 0.2s, box-shadow 0.2s, background 0.2s, opacity 0.2s, transform 0.25s var(--spring);
-        pointer-events: auto;
+      .margin-pin {
+        position: fixed; width: 28px; height: 28px; padding: 0; margin: 0;
+        border: 2px solid var(--ink); border-radius: 50%;
+        background: var(--lime); color: var(--ink);
+        box-shadow: 2px 2px 0 0 var(--ink);
+        font: 700 12px/1 var(--sans);
+        display: grid; place-items: center;
+        cursor: pointer; pointer-events: auto;
+        transition: transform 0.2s var(--spring), background 0.2s, box-shadow 0.2s;
       }
-      .margin-card:hover, .margin-card.hot {
-        transform: translateX(2px);
-        border-left-color: var(--pink);
-        box-shadow: 4px 4px 0 0 var(--ink);
+      .margin-pin:hover, .margin-pin.hot {
+        transform: scale(1.12);
+        background: var(--pink);
+        box-shadow: 3px 3px 0 0 var(--ink);
       }
-      .margin-card.active {
-        border-left-color: var(--pink);
-        box-shadow: 4px 4px 0 0 var(--pink);
+      .margin-pin.active {
+        background: var(--pink);
+        box-shadow: 3px 3px 0 0 var(--pink);
       }
-      .margin-card.resolved {
-        background: var(--mist); opacity: 0.62; border-left-color: #b0adad;
+      .margin-pin.resolved {
+        background: #d9dadc; opacity: 0.75;
         box-shadow: 2px 2px 0 0 #c9cacd;
       }
-      .margin-card.resolved:hover { opacity: 0.85; border-left-color: var(--muted); }
-      .margin-card .mc-who {
-        display: flex; align-items: center; gap: 8px; margin: 0 0 8px;
-      }
-      .margin-card .mc-avatar {
-        flex: none; display: grid; place-items: center; width: 26px; height: 26px;
-        border: 2px solid var(--ink); border-radius: 50%; background: var(--lime);
-        font: 400 14px/1 var(--display);
-      }
-      .margin-card.resolved .mc-avatar { background: #d9dadc; }
-      .margin-card .mc-name {
-        min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-        font: 700 12px/1.2 var(--sans);
-      }
-      .margin-card .mc-label {
-        margin: 0 0 6px; color: var(--muted);
-        font: 700 9px/1.3 var(--sans); letter-spacing: 0.1em; text-transform: uppercase;
-      }
-      .margin-card .mc-body {
-        margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
-        overflow: hidden; font: 500 13px/1.45 var(--sans); color: var(--ink);
-      }
-      .margin-card.resolved .mc-body { color: var(--muted); }
+      .margin-pin.resolved:hover { opacity: 1; }
 
       /* Dock */
       .dock { position: fixed; right: 20px; bottom: 20px; display: grid; justify-items: end; gap: 10px; font-family: var(--sans); animation: rise 0.45s var(--ease) 0.15s both; }
@@ -753,20 +732,6 @@
     return window.matchMedia(`(max-width: ${MOBILE_MAX}px)`).matches;
   }
 
-  function syncPagePadding() {
-    if (!document.documentElement) {
-      return;
-    }
-    const active = !isMobile() && state.comments.length > 0;
-    if (active) {
-      document.documentElement.style.setProperty("padding-left", `${MARGIN_WIDTH}px`, "important");
-      document.documentElement.style.setProperty("box-sizing", "border-box", "important");
-    } else {
-      document.documentElement.style.removeProperty("padding-left");
-      document.documentElement.style.removeProperty("box-sizing");
-    }
-  }
-
   function placeBox(box, element) {
     const rect = element.getBoundingClientRect();
     if (rect.width < 1 && rect.height < 1) {
@@ -799,43 +764,47 @@
 
   function placeMargin() {
     updateHighlight();
-    syncPagePadding();
 
     if (isMobile()) {
+      margin.querySelectorAll(".margin-pin").forEach((pin) => {
+        pin.hidden = true;
+      });
       return;
     }
 
-    const cards = Array.from(margin.querySelectorAll(".margin-card"));
-    const laid = cards
-      .map((card) => {
-        const comment = state.comments.find((item) => item.id === card.dataset.id);
+    const pins = Array.from(margin.querySelectorAll(".margin-pin"));
+    const laid = pins
+      .map((pin) => {
+        const comment = state.comments.find((item) => item.id === pin.dataset.id);
         const element = comment ? findElement(comment.selector) : null;
         if (!comment || !element) {
-          card.hidden = true;
+          pin.hidden = true;
           return null;
         }
         const rect = element.getBoundingClientRect();
         if (rect.width < 1 && rect.height < 1) {
-          card.hidden = true;
+          pin.hidden = true;
           return null;
         }
-        card.hidden = false;
-        const height = card.offsetHeight || 96;
+        pin.hidden = false;
         return {
-          card,
-          top: Math.max(12, rect.top + Math.min(rect.height / 2, 24) - 12),
-          height,
+          pin,
+          left: Math.min(window.innerWidth - PIN_SIZE - 8, Math.max(8, rect.left - 6)),
+          top: Math.max(8, rect.top + Math.min(rect.height / 2, 18) - PIN_SIZE / 2),
         };
       })
       .filter(Boolean)
-      .sort((a, b) => a.top - b.top);
+      .sort((a, b) => a.top - b.top || a.left - b.left);
 
-    let prevBottom = 8;
+    let prev = null;
     laid.forEach((entry) => {
-      const top = Math.max(entry.top, prevBottom + MARGIN_GAP);
-      entry.card.style.top = `${top}px`;
-      entry.card.style.left = "12px";
-      prevBottom = top + entry.height;
+      let { top, left } = entry;
+      if (prev && Math.abs(top - prev.top) < PIN_SIZE + 4 && Math.abs(left - prev.left) < PIN_SIZE + 4) {
+        top = prev.top + PIN_SIZE + 6;
+      }
+      entry.pin.style.top = `${top}px`;
+      entry.pin.style.left = `${left}px`;
+      prev = { top, left };
     });
   }
 
@@ -861,8 +830,8 @@
       return;
     }
     state.hoverId = id;
-    margin.querySelectorAll(".margin-card").forEach((card) => {
-      card.classList.toggle("hot", Boolean(id) && card.dataset.id === id);
+    margin.querySelectorAll(".margin-pin").forEach((pin) => {
+      pin.classList.toggle("hot", Boolean(id) && pin.dataset.id === id);
     });
     items.querySelectorAll(".item").forEach((item) => {
       item.classList.toggle("hot", Boolean(id) && item.dataset.id === id);
@@ -873,10 +842,10 @@
   function renderMargin() {
     margin.replaceChildren();
     margin.dataset.empty = state.comments.length ? "false" : "true";
-    state.comments.forEach((comment) => {
+    state.comments.forEach((comment, index) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "margin-card";
+      button.className = "margin-pin";
       if (comment.resolvedAt) {
         button.classList.add("resolved");
       }
@@ -888,27 +857,8 @@
       }
       button.dataset.id = comment.id;
       button.setAttribute("aria-label", `${comment.authorName} : ${excerpt(comment.body)}`);
+      button.textContent = String(index + 1);
 
-      const who = document.createElement("div");
-      who.className = "mc-who";
-      const avatar = document.createElement("span");
-      avatar.className = "mc-avatar";
-      avatar.setAttribute("aria-hidden", "true");
-      avatar.textContent = initialFor(comment.authorName);
-      const name = document.createElement("span");
-      name.className = "mc-name";
-      name.textContent = comment.authorName || "Anonyme";
-      who.append(avatar, name);
-
-      const label = document.createElement("p");
-      label.className = "mc-label";
-      label.textContent = comment.elementLabel || "Zone";
-
-      const body = document.createElement("p");
-      body.className = "mc-body";
-      body.textContent = excerpt(comment.body);
-
-      button.append(who, label, body);
       button.addEventListener("mouseenter", () => setHoverId(comment.id));
       button.addEventListener("mouseleave", () => {
         if (state.hoverId === comment.id) {
@@ -926,7 +876,6 @@
       });
       margin.append(button);
     });
-    syncPagePadding();
     schedulePlace();
   }
 
@@ -1061,8 +1010,8 @@
     const remove = detail.querySelector(".delete");
     remove.hidden = !comment.canDelete;
     const element = findElement(comment.selector);
-    const rect = element ? element.getBoundingClientRect() : { left: MARGIN_WIDTH + 24, bottom: 24, width: 0 };
-    positionCard(detail, Math.max(MARGIN_WIDTH + 16, rect.left + rect.width), rect.bottom || 24);
+    const rect = element ? element.getBoundingClientRect() : { left: 24, bottom: 24, width: 0 };
+    positionCard(detail, Math.max(16, rect.left + rect.width), rect.bottom || 24);
     renderMargin();
   }
 
@@ -1528,10 +1477,7 @@
     }
   });
   document.addEventListener("scroll", schedulePlace, true);
-  window.addEventListener("resize", () => {
-    syncPagePadding();
-    schedulePlace();
-  });
+  window.addEventListener("resize", schedulePlace);
   if (document.body) {
     new MutationObserver(schedulePlace).observe(document.body, { childList: true, subtree: true });
   }

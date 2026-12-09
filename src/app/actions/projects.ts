@@ -10,11 +10,12 @@ import { requireOwner } from "@/lib/auth";
 import {
   createDokployApplication,
   deleteDokployApplication,
-  ensurePortalSlugRoute,
+  ensureDokploySlugDomain,
   latestDeploymentStatus,
   listDeployments,
   readDeploymentLogs,
   redeployApplication,
+  resolveDokployUpstream,
 } from "@/lib/dokploy";
 import { isUniqueViolation } from "@/lib/db-error";
 import { isReservedSlug, normalizeBranch, normalizeSlug, parseGithubRepo } from "@/lib/validators";
@@ -142,9 +143,17 @@ export async function syncProjectDeploy(projectId: string) {
   }
 
   let previewHost = project.previewHost;
-  const domain = await ensurePortalSlugRoute({
+  let upstreamUrl = project.upstreamUrl;
+  const upstream = await resolveDokployUpstream(project.dokployApplicationId);
+  const port = !("error" in upstream) ? upstream.port : 80;
+  if (!("error" in upstream)) {
+    upstreamUrl = upstream.upstreamUrl;
+  }
+
+  const domain = await ensureDokploySlugDomain({
     applicationId: project.dokployApplicationId,
     slug: project.slug,
+    port,
   });
   if (!("error" in domain) && !("skipped" in domain)) {
     previewHost = domain.previewHost;
@@ -156,6 +165,7 @@ export async function syncProjectDeploy(projectId: string) {
       deployStatus: latest.status,
       deployError: latest.status === "failed" ? latest.errorMessage : null,
       previewHost,
+      upstreamUrl,
       lastSyncedAt: new Date(),
     })
     .where(eq(projects.id, project.id));
