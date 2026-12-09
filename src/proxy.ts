@@ -64,10 +64,16 @@ export async function proxy(request: NextRequest) {
     if (!session) {
       return redirectTo(request, "/login");
     }
+    // Canonique sans slash final : évite la boucle
+    // (script BATISO → /slug/ puis Next trailingSlash → /slug).
+    const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+    if (normalized !== pathname) {
+      return redirectTo(request, `${normalized}${request.nextUrl.search}`);
+    }
     const url = request.nextUrl.clone();
-    url.pathname = `/preview${pathname}`;
+    url.pathname = `/preview${normalized}`;
     const headers = new Headers(request.headers);
-    headers.set("x-public-pathname", pathname);
+    headers.set("x-public-pathname", normalized);
     return NextResponse.rewrite(url, { request: { headers } });
   }
 
@@ -92,6 +98,7 @@ export const config = {
     "/login",
     "/auth/fin",
     "/:slug",
+    "/:slug/",
     "/:slug/:path*",
   ],
 };

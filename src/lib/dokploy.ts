@@ -274,7 +274,11 @@ export async function createDokployApplication(input: {
     // Ne jamais créer de domaine Dokploy sur l’hôte du portail (ex. espace.sofyis.com/{slug}) :
     // Traefik vole le path → boucles de slash, pas de proxy, pas de commentaires.
     // L’URL publique est servie par le portail en proxy vers le conteneur.
-    const route = await ensurePortalSlugRoute({ applicationId, slug });
+    const route = await ensurePortalSlugRoute({
+      applicationId,
+      slug,
+      port: upstreamPort,
+    });
 
     // Dokploy met le déploiement en file (mémoire) : on vérifie qu’un job apparaît, sinon on relance.
     await ensureDeploymentQueued(config, applicationId, input.name);
