@@ -4,7 +4,12 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { projects } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
-import { latestDeploymentStatus, listDeployments, readDeploymentLogs } from "@/lib/dokploy";
+import {
+  ensureDokploySlugDomain,
+  latestDeploymentStatus,
+  listDeployments,
+  readDeploymentLogs,
+} from "@/lib/dokploy";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,6 +28,9 @@ export async function GET(_request: Request, { params }: Params) {
   const [project] = await db
     .select({
       id: projects.id,
+      slug: projects.slug,
+      upstreamUrl: projects.upstreamUrl,
+      previewHost: projects.previewHost,
       dokployApplicationId: projects.dokployApplicationId,
       deployStatus: projects.deployStatus,
       deployError: projects.deployError,
@@ -60,11 +68,24 @@ export async function GET(_request: Request, { params }: Params) {
     }
   }
 
+  let previewHost = project.previewHost;
+  const portMatch = project.upstreamUrl?.match(/:(\d+)\s*$/);
+  const port = portMatch ? Number(portMatch[1]) : 80;
+  const domain = await ensureDokploySlugDomain({
+    applicationId: project.dokployApplicationId,
+    slug: project.slug,
+    port: Number.isFinite(port) ? port : 80,
+  });
+  if (!("error" in domain) && !("skipped" in domain)) {
+    previewHost = domain.previewHost;
+  }
+
   await db
     .update(projects)
     .set({
       deployStatus: latest.status,
       deployError: latest.status === "failed" ? latest.errorMessage : null,
+      previewHost,
       lastSyncedAt: new Date(),
     })
     .where(eq(projects.id, project.id));
