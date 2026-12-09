@@ -284,9 +284,13 @@ export async function createDokployApplication(input: {
     await ensureDeploymentQueued(config, applicationId, input.name);
 
     const base = previewBase();
+    // Upstream = /_u/{slug} (Traefik), pas le DNS Docker : fiable comme l’URL Dokploy qui marche.
+    const upstreamUrl = base
+      ? `${base.origin}${DOKPLOY_UPSTREAM_PREFIX}/${slug}`
+      : `http://${appName}:${upstreamPort}`;
     return {
       applicationId,
-      upstreamUrl: `http://${appName}:${upstreamPort}`,
+      upstreamUrl,
       previewHost: !("error" in route) && !("skipped" in route) ? route.previewHost : base ? `${base.host}/${slug}` : null,
       publicUrl: !("error" in route) && !("skipped" in route) ? route.publicUrl : base ? `${base.origin}/${slug}` : null,
     };
@@ -386,9 +390,10 @@ export async function ensurePortalSlugRoute(input: {
 /** @deprecated alias — on ne crée plus de domaine path sur l’hôte portail. */
 export const ensureDokploySlugDomain = ensurePortalSlugRoute;
 
-/** Relit appName + buildType Dokploy pour reconstruire l’URL Docker interne. */
+/** Relit buildType + construit l’upstream /_u/{slug} (fallback Docker). */
 export async function resolveDokployUpstream(
   applicationId: string,
+  slug?: string,
 ): Promise<{ upstreamUrl: string; port: number } | { error: string }> {
   const config = dokployConfig();
   if ("error" in config) {
@@ -408,7 +413,13 @@ export async function resolveDokployUpstream(
     }
     const buildType = (readString(payload, "buildType") ?? "static").toLowerCase();
     const port = buildType === "static" ? 80 : 3000;
-    return { upstreamUrl: `http://${appName}:${port}`, port };
+    const base = previewBase();
+    const cleanSlug = (slug ?? "").trim().toLowerCase();
+    const upstreamUrl =
+      base && cleanSlug
+        ? `${base.origin}${DOKPLOY_UPSTREAM_PREFIX}/${cleanSlug}`
+        : `http://${appName}:${port}`;
+    return { upstreamUrl, port };
   } catch (error) {
     console.error(error instanceof Error ? error.message : "dokploy-upstream");
     return { error: publicMessage(error) };

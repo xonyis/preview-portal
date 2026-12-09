@@ -71,7 +71,7 @@ export async function GET(_request: Request, { params }: Params) {
 
   let previewHost = project.previewHost;
   let upstreamUrl = project.upstreamUrl;
-  const upstream = await resolveDokployUpstream(project.dokployApplicationId);
+  const upstream = await resolveDokployUpstream(project.dokployApplicationId, project.slug);
   const port = !("error" in upstream) ? upstream.port : 80;
   if (!("error" in upstream)) {
     upstreamUrl = upstream.upstreamUrl;
