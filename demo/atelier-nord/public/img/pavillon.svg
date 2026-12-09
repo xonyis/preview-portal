@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice"><rect width="800" height="1000" fill="#f0d8a8"/>
+<rect y="740" width="800" height="260" fill="#9db8a8"/>
+<path d="M140 740A260 260 0 0 1 660 740z" fill="#c9704a"/>
+<path d="M230 740A170 170 0 0 1 570 740z" fill="#f4efe6"/>
+<path d="M330 740A70 70 0 0 1 470 740z" fill="#1d2a24"/>
+<g stroke="#1d2a24" stroke-width="6"><path d="M400 480V740M285 520L330 740M515 520L470 740"/></g>
+<circle cx="120" cy="170" r="70" fill="#f4efe6"/></svg>

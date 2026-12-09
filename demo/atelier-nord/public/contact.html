@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact · Atelier Nord</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/"><span class="brand-mark">N</span>Atelier Nord</a>
+      <nav class="site-nav" aria-label="Navigation principale">
+        <a href="/">Accueil</a>
+        <a href="/projets">Projets</a>
+        <a href="/#approche">Approche</a>
+        <a class="btn" href="/contact" aria-current="page">Parlons-en</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-title">
+      <div class="wrap">
+        <p class="eyebrow">Contact</p>
+        <h1>Parlons de votre projet</h1>
+      </div>
+    </section>
+
+    <div class="wrap contact-grid">
+      <aside class="contact-info">
+        <p>Décrivez-nous votre terrain, votre bâtiment ou simplement votre envie. Nous vous répondons sous 48 heures, avec une première proposition de rendez-vous.</p>
+        <dl>
+          <div><dt>Atelier</dt><dd>12 rue des Tisserands, 59000 Lille</dd></div>
+          <div><dt>Téléphone</dt><dd>03 20 00 12 34</dd></div>
+          <div><dt>E-mail</dt><dd>bonjour@atelier-nord.example</dd></div>
+          <div><dt>Horaires</dt><dd>Du lundi au vendredi, 9h – 18h</dd></div>
+        </dl>
+      </aside>
+
+      <form class="contact" id="contact-form">
+        <div class="row">
+          <label>Nom
+            <input type="text" name="nom" placeholder="Camille Durand" required>
+          </label>
+          <label>E-mail
+            <input type="email" name="email" placeholder="camille@exemple.fr" required>
+          </label>
+        </div>
+        <label>Type de projet
+          <select name="type">
+            <option>Maison individuelle</option>
+            <option>Rénovation / extension</option>
+            <option>Bâtiment public</option>
+            <option>Autre</option>
+          </select>
+        </label>
+        <label>Votre message
+          <textarea name="message" placeholder="Parlez-nous de votre projet…" required></textarea>
+        </label>
+        <p class="form-note">Vos informations ne servent qu’à vous répondre.</p>
+        <p class="sent" id="sent" role="status">Merci ! Votre message est bien parti, nous revenons vers vous très vite.</p>
+        <button class="btn" type="submit">Envoyer ma demande</button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div>
+        <a class="brand" href="/"><span class="brand-mark">N</span>Atelier Nord</a>
+        <p>12 rue des Tisserands<br>59000 Lille</p>
+      </div>
+      <div>
+        <h4>Navigation</h4>
+        <ul><li><a href="/projets">Projets</a></li><li><a href="/#approche">Approche</a></li><li><a href="/contact">Contact</a></li></ul>
+      </div>
+      <div>
+        <h4>Suivez-nous</h4>
+        <ul><li><a href="/contact">Instagram</a></li><li><a href="/contact">LinkedIn</a></li><li><a href="/contact">Pinterest</a></li></ul>
+      </div>
+      <p class="small">© 2026 Atelier Nord. Site fictif de démonstration.</p>
+    </div>
+  </footer>
+  <script src="/site.js"></script>
+</body>
+</html>

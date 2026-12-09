@@ -15,7 +15,7 @@ export function ResetPasswordForm({ userId }: { userId: string }) {
   }, [state]);
 
   return (
-    <form ref={formRef} action={action} className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]">
+    <form ref={formRef} action={action} className="grid gap-3">
       <input type="hidden" name="userId" value={userId} />
       <label className="sr-only" htmlFor={`password-${userId}`}>
         Nouveau mot de passe
@@ -27,23 +27,19 @@ export function ResetPasswordForm({ userId }: { userId: string }) {
         required
         minLength={8}
         autoComplete="new-password"
-        placeholder="Nouveau mot de passe"
-        className="h-10 rounded-xl border border-line bg-white px-3 text-sm"
+        placeholder="Nouveau mot de passe (8 caractères min.)"
+        className="input"
       />
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-10 rounded-full border border-line px-4 text-sm hover:bg-paper disabled:opacity-70"
-      >
+      <button type="submit" disabled={pending} className="btn btn-primary h-12 justify-self-start">
         {pending ? "Enregistrement…" : "Changer le mot de passe"}
       </button>
       {state?.error ? (
-        <p className="text-sm text-clay sm:col-span-2" role="alert">
+        <p className="notice-error" role="alert">
           {state.error}
         </p>
       ) : null}
       {state?.ok ? (
-        <p className="text-sm text-moss sm:col-span-2" role="status">
+        <p className="notice-ok" role="status">
           {state.ok}
         </p>
       ) : null}

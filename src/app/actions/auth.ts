@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 import { authenticate } from "@/lib/auth";
 import { createSession, deleteSession } from "@/lib/session";
 
-export type LoginState = { error?: string } | undefined;
+/** Succès sans redirect serveur : le client anime puis navigue. */
+export type LoginState =
+  | { error: string }
+  | { ok: true; href: "/admin" | "/espace" }
+  | undefined;
 
 export async function login(_state: LoginState, formData: FormData): Promise<LoginState> {
   const email = String(formData.get("email") ?? "")
@@ -41,7 +45,7 @@ export async function login(_state: LoginState, formData: FormData): Promise<Log
     return { error: "Connexion impossible. Vérifiez SESSION_SECRET." };
   }
 
-  redirect(user.role === "OWNER" ? "/admin" : "/espace");
+  return { ok: true, href: user.role === "OWNER" ? "/admin" : "/espace" };
 }
 
 export async function logout() {

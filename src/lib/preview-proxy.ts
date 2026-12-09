@@ -145,7 +145,7 @@ export function previewNotReady(name: string) {
   });
 
   return new Response(
-    `<!doctype html><html lang="fr"><meta charset="utf-8"><title>${safeName}</title><body style="font-family:sans-serif;padding:2rem"><h1>${safeName}</h1><p>Ce projet n’est pas encore déployé. La preview s’ouvrira ici, depuis le portail.</p></body></html>`,
+    `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeName}</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;padding:2rem;box-sizing:border-box;background:#fa87fa;color:#1a1a1a;font-family:Inter,system-ui,sans-serif"><main style="max-width:30rem;background:#fff;border-radius:28px;padding:2.5rem;border:1px solid #eaebed"><p style="margin:0 0 .75rem;font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase">Preview Sofyis</p><h1 style="margin:0;font-size:2.5rem;line-height:1;font-weight:800;letter-spacing:-.02em;text-transform:uppercase">${safeName}</h1><p style="margin:1rem 0 0;color:#6d6868;line-height:1.6">Ce projet n’est pas encore déployé. La preview s’ouvrira ici, depuis le portail.</p></main></body></html>`,
     { headers: { "content-type": "text/html; charset=utf-8" } },
   );
 }

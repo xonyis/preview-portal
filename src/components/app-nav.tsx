@@ -11,11 +11,12 @@ const links = {
   espace: [{ href: "/espace", label: "Mes projets" }],
 };
 
+/** Même style que le bouton « Se connecter » du login. */
 export function AppNav({ area }: { area: "admin" | "espace" }) {
   const pathname = usePathname();
 
   return (
-    <nav className="flex gap-2 overflow-x-auto px-4 py-4 md:flex-col md:px-3 md:py-6">
+    <nav aria-label="Navigation principale" className="flex flex-col gap-3">
       {links[area].map((link) => {
         const actif = link.href === "/admin" ? pathname === "/admin" : pathname.startsWith(link.href);
         return (
@@ -23,11 +24,21 @@ export function AppNav({ area }: { area: "admin" | "espace" }) {
             key={link.href}
             href={link.href}
             aria-current={actif ? "page" : undefined}
-            className={`rounded-full px-3 py-2 text-sm whitespace-nowrap ${
-              actif ? "bg-white/10 text-paper" : "text-[#c9d3c4] hover:bg-white/5"
+            className={`group relative flex h-[68px] w-full items-center justify-center rounded-full border-2 px-8 transition duration-300 ease-out ${
+              actif
+                ? "border-ink bg-pink text-ink shadow-[4px_4px_0_0_#1a1a1a]"
+                : "border-ink bg-white text-ink shadow-[4px_4px_0_0_#fa87fa] hover:-translate-y-0.5 hover:bg-pink hover:shadow-[4px_4px_0_0_#1a1a1a]"
             }`}
           >
-            {link.label}
+            <span className="display translate-y-[2px] text-[28px] md:text-[32px]">{link.label}</span>
+            <span
+              aria-hidden
+              className={`absolute right-5 text-base font-bold transition duration-300 ${
+                actif ? "text-ink" : "text-pink group-hover:text-ink"
+              }`}
+            >
+              {actif ? "↗" : "→"}
+            </span>
           </Link>
         );
       })}

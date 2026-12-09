@@ -1,29 +1,286 @@
 @import "tailwindcss";
 
+/*
+  Charte Sofyis (reprise de sofyis.com)
+  - Noir      #1a1a1a  texte, titres, boutons
+  - Rose      #fa87fa  couleur de marque (accents, survols)
+  - Vert      #c7fa47  second accent (états positifs, mascotte)
+  - Gris      #f6f7f9 / #f9f9f9 fonds, #eaebed bordures, #6d6868 texte courant
+  - Titres    Thunder (capitales, serrées)
+  - Texte     Inter
+*/
+
 :root {
-  --background: #f3efe4;
-  --foreground: #1c2416;
+  --background: #f9f9f9;
+  --foreground: #1a1a1a;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-ink: #1c2416;
-  --color-paper: #f7f4ec;
-  --color-moss: #2f5d45;
-  --color-clay: #c45c32;
-  --color-line: #e4dccb;
-  --color-muted: #5e6756;
-  --font-sans: var(--font-outfit);
-  --font-display: var(--font-fraunces);
+
+  --color-ink: #1a1a1a;
+  --color-paper: #f9f9f9;
+  --color-mist: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-line: #eaebed;
+  --color-muted: #6d6868;
+
+  --color-pink: #fa87fa;
+  --color-pink-soft: #fee7fe;
+  --color-lime: #c7fa47;
+  --color-lime-soft: #eefdc9;
+  --color-danger: #d92d20;
+  --color-danger-soft: #fdeceb;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-thunder), "Arial Narrow", Impact, sans-serif;
+
+  --shadow-pop: 6px 6px 0 0 #fa87fa;
+  --shadow-pop-ink: 4px 4px 0 0 #1a1a1a;
+
+  --animate-marquee: marquee 30s linear infinite;
+  --animate-spin-slow: spin 12s linear infinite;
+  --animate-wiggle: wiggle 3.2s ease-in-out infinite;
+  --animate-rise: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-shake: shake 0.55s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  --animate-refuse: refuse 0.65s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  --animate-success-burst: success-burst 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8) rotate(-5deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15% {
+    transform: translateX(-10px) rotate(-0.6deg);
+  }
+  30% {
+    transform: translateX(9px) rotate(0.6deg);
+  }
+  45% {
+    transform: translateX(-7px) rotate(-0.4deg);
+  }
+  60% {
+    transform: translateX(5px) rotate(0.3deg);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+/* Échec login : secousse + flash bordure/ombre danger. */
+@keyframes refuse {
+  0%,
+  100% {
+    transform: translateX(0);
+    border-color: #1a1a1a;
+    box-shadow: 6px 6px 0 0 #1a1a1a;
+  }
+  12% {
+    transform: translateX(-12px) rotate(-1deg);
+    border-color: #d92d20;
+    box-shadow: 6px 6px 0 0 #d92d20;
+  }
+  28% {
+    transform: translateX(11px) rotate(1deg);
+    border-color: #d92d20;
+    box-shadow: 6px 6px 0 0 #fa87fa;
+  }
+  44% {
+    transform: translateX(-8px) rotate(-0.5deg);
+    border-color: #d92d20;
+    box-shadow: 6px 6px 0 0 #d92d20;
+  }
+  60% {
+    transform: translateX(6px);
+    border-color: #1a1a1a;
+    box-shadow: 6px 6px 0 0 #1a1a1a;
+  }
+  76% {
+    transform: translateX(-3px);
+  }
+}
+
+@keyframes success-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.7) rotate(-4deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+html {
+  background: var(--background);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+::selection {
+  background: var(--color-pink);
+  color: var(--color-ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-moss);
+  outline: 2px solid var(--color-ink);
   outline-offset: 3px;
+}
+
+/* Les champs : pas de contour focus global (leur radius reste celui de .input). */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
+@layer components {
+  /* Titres : Thunder, capitales, interligne serré comme sur le site */
+  .display {
+    @apply font-display font-bold uppercase;
+    letter-spacing: -0.01em;
+    line-height: 0.88;
+  }
+  .display-accent {
+    color: var(--color-pink);
+  }
+
+  /* Étiquette au-dessus des titres : un tiret lime à la place d'un rond. */
+  .eyebrow {
+    @apply inline-flex items-center gap-2.5 text-[11px] font-semibold tracking-[0.18em] text-ink uppercase;
+  }
+  .eyebrow::before {
+    content: "";
+    flex: none;
+    width: 1.1rem;
+    height: 0.28rem;
+    border-radius: 999px;
+    background: var(--color-lime);
+  }
+
+  /* Boutons : pilule, capitales, survol rose */
+  .btn {
+    @apply inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-transparent px-6 text-[13px] leading-none font-semibold tracking-tight whitespace-nowrap uppercase transition duration-200 ease-out;
+    @apply disabled:cursor-wait disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-ink text-white hover:bg-pink hover:text-ink;
+  }
+  .btn-pink {
+    @apply bg-pink text-ink hover:bg-ink hover:text-white;
+  }
+  .btn-ghost {
+    @apply border-line bg-white text-ink hover:border-ink hover:bg-pink hover:text-ink;
+  }
+  .btn-danger {
+    @apply text-danger hover:bg-danger-soft;
+  }
+  .btn-sm {
+    @apply h-9 px-4 text-[12px];
+  }
+  .btn-xs {
+    @apply h-7 px-3 text-[11px];
+  }
+
+  /* Champs : focus discret, sans ombre ni halo. Radius figé aussi au focus. */
+  .input {
+    @apply h-12 w-full rounded-2xl border border-line bg-white px-4 text-sm text-ink outline-none placeholder:text-muted/60;
+    @apply focus:rounded-2xl focus:border-ink focus:outline-none;
+  }
+  .label {
+    @apply block text-[13px] font-semibold text-ink;
+  }
+  .hint {
+    @apply mt-2 text-xs leading-5 text-muted;
+  }
+
+  /* Cartes */
+  .card {
+    @apply rounded-[28px] border border-line bg-white;
+  }
+  .card-pop {
+    @apply transition duration-200 ease-out hover:-translate-x-0.5 hover:-translate-y-0.5 hover:border-ink hover:shadow-pop;
+  }
+
+  /* Pastilles d'état */
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-mist px-3 py-1 text-xs font-medium text-ink;
+  }
+  .chip-lime {
+    @apply bg-lime text-ink;
+  }
+  .chip-pink {
+    @apply bg-pink-soft text-ink;
+  }
+
+  .notice-error {
+    @apply rounded-2xl bg-danger-soft px-4 py-3 text-sm font-medium text-danger;
+  }
+  .notice-ok {
+    @apply rounded-2xl bg-lime-soft px-4 py-3 text-sm font-medium text-ink;
+  }
+
+  /* Grille de fond, comme dans le hero du site */
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, rgb(0 0 0 / 0.07) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(0 0 0 / 0.07) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 40%, transparent 100%);
+  }
 }

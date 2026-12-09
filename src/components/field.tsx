@@ -1,5 +1,4 @@
-export const fieldClass =
-  "mt-2 h-11 w-full rounded-xl border border-line bg-white px-3 text-sm outline-none focus:border-moss";
+export const fieldClass = "input mt-2";
 
 export function Field({
   label,
@@ -11,6 +10,7 @@ export function Field({
   minLength,
   hint,
   defaultValue,
+  dark,
 }: {
   label: string;
   name: string;
@@ -21,10 +21,12 @@ export function Field({
   minLength?: number;
   hint?: string;
   defaultValue?: string;
+  /** Pour un fond noir : libellé blanc, aide en gris clair. */
+  dark?: boolean;
 }) {
   return (
     <div>
-      <label className="block text-sm font-medium" htmlFor={name}>
+      <label className={`label ${dark ? "text-white" : ""}`} htmlFor={name}>
         {label}
       </label>
       <input
@@ -36,9 +38,9 @@ export function Field({
         placeholder={placeholder}
         minLength={minLength}
         defaultValue={defaultValue}
-        className={fieldClass}
+        className={`${fieldClass} ${dark ? "border-white/20 bg-white/5 text-white placeholder:text-white/35 focus:border-white/50 focus:outline-none focus:ring-0 focus:shadow-none" : ""}`}
       />
-      {hint ? <p className="mt-2 text-xs leading-5 text-muted">{hint}</p> : null}
+      {hint ? <p className={`hint ${dark ? "text-white/60" : ""}`}>{hint}</p> : null}
     </div>
   );
 }

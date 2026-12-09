@@ -1,24 +1,30 @@
 import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 
 import "./globals.css";
 
-const sans = Outfit({
+const sans = Inter({
   subsets: ["latin"],
-  variable: "--font-outfit",
+  variable: "--font-inter",
 });
 
-const display = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
+// Police des titres du site Sofyis (capitales condensées).
+const display = localFont({
+  src: [
+    { path: "./fonts/Thunder-MediumLC.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/Thunder-BoldLC.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-thunder",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   title: {
-    default: "Momp",
-    template: "%s · Momp",
+    default: "Sofyis · Previews",
+    template: "%s · Sofyis",
   },
-  description: "Portail des previews Momp. Chaque client ne voit que ses projets.",
+  description: "Portail des previews Sofyis. Chaque client ne voit que ses projets.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
