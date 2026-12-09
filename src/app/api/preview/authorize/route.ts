@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { accessToPreviewHost } from "@/lib/data";
 import type { CurrentUser } from "@/lib/auth";
-import { portalOrigin, portalUrl } from "@/lib/portal-url";
+import { portalUrl } from "@/lib/portal-url";
 import { getSession } from "@/lib/session";
 
 function previewHost(request: Request) {
