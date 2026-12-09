@@ -7,7 +7,14 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { projects } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
-import { createDokployApplication, deleteDokployApplication } from "@/lib/dokploy";
+import {
+  createDokployApplication,
+  deleteDokployApplication,
+  latestDeploymentStatus,
+  listDeployments,
+  readDeploymentLogs,
+  redeployApplication,
+} from "@/lib/dokploy";
 import { isUniqueViolation } from "@/lib/db-error";
 import { normalizeBranch, normalizeSlug, parseGithubRepo } from "@/lib/validators";
 
@@ -65,6 +72,11 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
       slug,
       upstreamUrl: created.upstreamUrl,
       dokployApplicationId: created.applicationId,
+      deployStatus: "deploying",
+      githubOwner: repo.owner,
+      githubRepo: repo.repository,
+      githubBranch: branch,
+      deployError: null,
     });
   } catch (error) {
     await deleteDokployApplication(created.applicationId);
@@ -74,6 +86,117 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
     console.error(error instanceof Error ? error.message : "createProject");
     return { error: "Enregistrement impossible." };
   }
+
+  refresh();
+  redirect("/admin");
+}
+
+export async function syncProjectDeploy(projectId: string) {
+  const owner = await requireOwner();
+  if (!owner) {
+    return { error: "Accès refusé." as const };
+  }
+
+  if (!projectId) {
+    return { error: "Projet introuvable." as const };
+  }
+
+  const db = getDb();
+  const [project] = await db
+    .select({
+      id: projects.id,
+      dokployApplicationId: projects.dokployApplicationId,
+      deployStatus: projects.deployStatus,
+    })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+
+  if (!project?.dokployApplicationId) {
+    return { error: "Aucune application Dokploy liée." as const };
+  }
+
+  const deployments = await listDeployments(project.dokployApplicationId);
+  if ("error" in deployments) {
+    return { error: deployments.error };
+  }
+
+  const latest = latestDeploymentStatus(deployments);
+  let logs = "";
+  if (latest.deploymentId) {
+    const logPayload = await readDeploymentLogs(latest.deploymentId, 250);
+    if (!("error" in logPayload)) {
+      logs = logPayload.logs;
+    }
+  }
+
+  await db
+    .update(projects)
+    .set({
+      deployStatus: latest.status,
+      deployError: latest.status === "failed" ? latest.errorMessage : null,
+      lastSyncedAt: new Date(),
+    })
+    .where(eq(projects.id, project.id));
+
+  refresh();
+  return {
+    ok: true as const,
+    deployStatus: latest.status,
+    deployError: latest.status === "failed" ? latest.errorMessage : null,
+    deploymentId: latest.deploymentId,
+    logs,
+  };
+}
+
+export async function retryProjectDeploy(formData: FormData) {
+  const owner = await requireOwner();
+  if (!owner) {
+    redirect("/espace");
+  }
+
+  const projectId = String(formData.get("projectId") ?? "");
+  if (!projectId) {
+    redirect("/admin");
+  }
+
+  const db = getDb();
+  const [project] = await db
+    .select({
+      id: projects.id,
+      name: projects.name,
+      dokployApplicationId: projects.dokployApplicationId,
+    })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+
+  if (!project?.dokployApplicationId) {
+    redirect("/admin?erreur=dokploy");
+  }
+
+  const redeployed = await redeployApplication(project.dokployApplicationId, project.name);
+  if ("error" in redeployed) {
+    await db
+      .update(projects)
+      .set({
+        deployStatus: "failed",
+        deployError: redeployed.error,
+        lastSyncedAt: new Date(),
+      })
+      .where(eq(projects.id, project.id));
+    refresh();
+    redirect("/admin?erreur=dokploy");
+  }
+
+  await db
+    .update(projects)
+    .set({
+      deployStatus: "deploying",
+      deployError: null,
+      lastSyncedAt: new Date(),
+    })
+    .where(eq(projects.id, project.id));
 
   refresh();
   redirect("/admin");

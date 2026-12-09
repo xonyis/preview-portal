@@ -197,3 +197,130 @@ export async function deleteDokployApplication(applicationId: string): Promise<{
     return { error: publicMessage(error) };
   }
 }
+
+export type DokployDeployment = {
+  deploymentId: string;
+  status: "running" | "done" | "error" | string;
+  errorMessage: string | null;
+  createdAt: string | null;
+};
+
+export type LatestDeployment = {
+  status: "deploying" | "online" | "failed";
+  deploymentId: string | null;
+  errorMessage: string | null;
+};
+
+function asDeployments(payload: unknown): DokployDeployment[] {
+  const list = Array.isArray(payload) ? payload : [];
+  return list
+    .map((item) => {
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+      const row = item as Record<string, unknown>;
+      const deploymentId = readString(row, "deploymentId");
+      if (!deploymentId) {
+        return null;
+      }
+      const status = readString(row, "status") ?? "running";
+      const errorMessage = readString(row, "errorMessage");
+      const createdAt = readString(row, "createdAt");
+      return { deploymentId, status, errorMessage, createdAt };
+    })
+    .filter((item): item is DokployDeployment => Boolean(item));
+}
+
+export function latestDeploymentStatus(deployments: DokployDeployment[]): LatestDeployment {
+  if (deployments.length === 0) {
+    return { status: "deploying", deploymentId: null, errorMessage: null };
+  }
+  const sorted = [...deployments].sort((a, b) => {
+    const left = a.createdAt ? Date.parse(a.createdAt) : 0;
+    const right = b.createdAt ? Date.parse(b.createdAt) : 0;
+    return right - left;
+  });
+  const latest = sorted[0];
+  if (latest.status === "done") {
+    return { status: "online", deploymentId: latest.deploymentId, errorMessage: null };
+  }
+  if (latest.status === "error") {
+    return {
+      status: "failed",
+      deploymentId: latest.deploymentId,
+      errorMessage: latest.errorMessage || "Le déploiement Dokploy a échoué.",
+    };
+  }
+  return { status: "deploying", deploymentId: latest.deploymentId, errorMessage: null };
+}
+
+export async function listDeployments(
+  applicationId: string,
+): Promise<DokployDeployment[] | { error: string }> {
+  const config = dokployConfig();
+  if ("error" in config) {
+    return config;
+  }
+
+  try {
+    const payload = await dokploy(
+      config,
+      `deployment.all?applicationId=${encodeURIComponent(applicationId)}`,
+      undefined,
+      "GET",
+    );
+    return asDeployments(payload);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "dokploy-deployments");
+    return { error: publicMessage(error) };
+  }
+}
+
+export async function readDeploymentLogs(
+  deploymentId: string,
+  tail = 200,
+): Promise<{ logs: string } | { error: string }> {
+  const config = dokployConfig();
+  if ("error" in config) {
+    return config;
+  }
+
+  try {
+    const query = `deployment.readLogs?deploymentId=${encodeURIComponent(deploymentId)}&tail=${tail}`;
+    let payload: unknown;
+    try {
+      payload = await dokploy(config, query, undefined, "GET");
+    } catch {
+      payload = await dokploy(config, "deployment.readLogs", { deploymentId, tail });
+    }
+    if (typeof payload === "string") {
+      return { logs: payload };
+    }
+    const nested = payload && typeof payload === "object" ? readString(payload as Record<string, unknown>, "logs") : null;
+    return { logs: nested ?? (payload == null ? "" : String(payload)) };
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "dokploy-logs");
+    return { error: publicMessage(error) };
+  }
+}
+
+export async function redeployApplication(
+  applicationId: string,
+  title?: string,
+): Promise<{ ok: true } | { error: string }> {
+  const config = dokployConfig();
+  if ("error" in config) {
+    return config;
+  }
+
+  try {
+    await dokploy(config, "application.deploy", {
+      applicationId,
+      ...(title ? { title } : {}),
+    });
+    return { ok: true };
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "dokploy-redeploy");
+    return { error: publicMessage(error) };
+  }
+}

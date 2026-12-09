@@ -1,6 +1,7 @@
 import { index, integer, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", ["OWNER", "CLIENT"]);
+export const deployStatus = pgEnum("deploy_status", ["deploying", "online", "failed"]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -18,6 +19,12 @@ export const projects = pgTable("projects", {
   previewHost: text("preview_host").unique(),
   upstreamUrl: text("upstream_url"),
   dokployApplicationId: text("dokploy_application_id").unique(),
+  deployStatus: deployStatus("deploy_status").notNull().default("deploying"),
+  githubOwner: text("github_owner"),
+  githubRepo: text("github_repo"),
+  githubBranch: text("github_branch"),
+  deployError: text("deploy_error"),
+  lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

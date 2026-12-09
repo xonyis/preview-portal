@@ -43,7 +43,7 @@ async function EspaceContent() {
   }
 
   const projects = await listVisibleProjects(user);
-  const online = projects.filter((project) => project.upstreamUrl).length;
+  const online = projects.filter((project) => project.deployStatus === "online").length;
   const firstName = user.name.trim().split(/\s+/)[0];
 
   return (
@@ -93,7 +93,7 @@ async function EspaceContent() {
           <ul className="grid gap-6 md:grid-cols-2">
             {projects.map((project, index) => {
               const theme = themes[index % themes.length];
-              const isOnline = Boolean(project.upstreamUrl);
+              const isOnline = project.deployStatus === "online";
               const className = `group relative flex min-h-[320px] flex-col justify-between overflow-hidden rounded-[32px] p-7 transition duration-300 ease-out sm:p-9 ${theme.card} ${
                 isOnline ? `hover:-translate-x-1 hover:-translate-y-1 ${theme.shadow}` : ""
               }`;

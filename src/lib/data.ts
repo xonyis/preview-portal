@@ -6,12 +6,15 @@ import { getDb } from "@/db";
 import { memberships, projects, users } from "@/db/schema";
 import type { CurrentUser } from "@/lib/auth";
 
+export type DeployStatus = "deploying" | "online" | "failed";
+
 export type ProjectCard = {
   id: string;
   name: string;
   slug: string;
   previewHost: string | null;
   upstreamUrl: string | null;
+  deployStatus: DeployStatus;
 };
 
 export async function listVisibleProjects(user: CurrentUser): Promise<ProjectCard[]> {
@@ -22,6 +25,7 @@ export async function listVisibleProjects(user: CurrentUser): Promise<ProjectCar
     slug: projects.slug,
     previewHost: projects.previewHost,
     upstreamUrl: projects.upstreamUrl,
+    deployStatus: projects.deployStatus,
   };
 
   if (user.role === "OWNER") {
@@ -32,7 +36,7 @@ export async function listVisibleProjects(user: CurrentUser): Promise<ProjectCar
     .select(columns)
     .from(projects)
     .innerJoin(memberships, eq(memberships.projectId, projects.id))
-    .where(eq(memberships.userId, user.id))
+    .where(and(eq(memberships.userId, user.id), eq(projects.deployStatus, "online")))
     .orderBy(asc(projects.name));
 }
 
@@ -45,6 +49,12 @@ export async function listProjectsWithMembers() {
       slug: projects.slug,
       previewHost: projects.previewHost,
       upstreamUrl: projects.upstreamUrl,
+      deployStatus: projects.deployStatus,
+      githubOwner: projects.githubOwner,
+      githubRepo: projects.githubRepo,
+      githubBranch: projects.githubBranch,
+      deployError: projects.deployError,
+      dokployApplicationId: projects.dokployApplicationId,
     })
     .from(projects)
     .orderBy(asc(projects.name));
@@ -104,6 +114,7 @@ export async function findPreviewProject(user: CurrentUser, slug: string) {
       name: projects.name,
       slug: projects.slug,
       upstreamUrl: projects.upstreamUrl,
+      deployStatus: projects.deployStatus,
     })
     .from(projects)
     .where(eq(projects.slug, slug))
@@ -115,6 +126,10 @@ export async function findPreviewProject(user: CurrentUser, slug: string) {
 
   if (user.role === "OWNER") {
     return project;
+  }
+
+  if (project.deployStatus !== "online") {
+    return null;
   }
 
   const [membership] = await db

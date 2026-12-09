@@ -7,6 +7,7 @@ import { ConfirmSubmit } from "@/components/confirm-submit";
 import { CreateProjectForm } from "@/components/create-project-form";
 import { MembershipControls } from "@/components/membership-controls";
 import { PageLoader } from "@/components/page-loader";
+import { ProjectDeployPanel } from "@/components/project-deploy-panel";
 import { ProjectRow } from "@/components/project-row";
 import { getCurrentUser } from "@/lib/auth";
 import { listClients, listProjectsWithMembers } from "@/lib/data";
@@ -35,7 +36,7 @@ async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?
   }
 
   const [projects, clients] = await Promise.all([listProjectsWithMembers(), listClients()]);
-  const online = projects.filter((project) => project.upstreamUrl).length;
+  const online = projects.filter((project) => project.deployStatus === "online").length;
 
   const stats = [
     { value: projects.length, label: "projets", style: "bg-ink text-white" },
@@ -70,8 +71,8 @@ async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?
         className="animate-rise mt-6 max-w-xl text-sm leading-6 text-muted motion-reduce:animate-none"
         style={{ animationDelay: "120ms" }}
       >
-        Un client ne voit que les projets qui lui sont attribués. Créer un projet crée aussi son
-        application Dokploy. Sur la preview, chacun peut commenter une section ou un bouton.
+        Un client ne voit que les projets en ligne qui lui sont attribués. Créer un projet lance le
+        déploiement Dokploy : suivez les logs ici, et relancez si ça échoue.
       </p>
 
       {erreur === "dokploy" ? (
@@ -101,7 +102,7 @@ async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?
                 index={index}
                 name={project.name}
                 slug={project.slug}
-                online={Boolean(project.upstreamUrl)}
+                deployStatus={project.deployStatus}
                 members={project.members}
               >
                 <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr]">
@@ -123,11 +124,24 @@ async function AdminProjects({ searchParams }: { searchParams: Promise<{ erreur?
                       </div>
                     </dl>
 
+                    <ProjectDeployPanel
+                      projectId={project.id}
+                      initialStatus={project.deployStatus}
+                      initialError={project.deployError}
+                      githubOwner={project.githubOwner}
+                      githubRepo={project.githubRepo}
+                      githubBranch={project.githubBranch}
+                    />
+
                     <div className="mt-5 flex flex-wrap items-center gap-3">
-                      <a className="btn btn-primary" href={`/preview/${project.slug}`}>
-                        Ouvrir la preview
-                        <span aria-hidden>↗</span>
-                      </a>
+                      {project.deployStatus === "online" ? (
+                        <a className="btn btn-primary" href={`/preview/${project.slug}`}>
+                          Ouvrir la preview
+                          <span aria-hidden>↗</span>
+                        </a>
+                      ) : (
+                        <span className="btn pointer-events-none opacity-45">Preview indisponible</span>
+                      )}
                       <ConfirmSubmit
                         action={deleteProject}
                         message={`Supprimer le projet ${project.name} ?`}
