@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { projects } from "@/db/schema";
 import { requireOwner } from "@/lib/auth";
 import {
-  ensureDokploySlugDomain,
+  ensurePortalSlugRoute,
   latestDeploymentStatus,
   listDeployments,
   readDeploymentLogs,
@@ -77,7 +77,7 @@ export async function GET(_request: Request, { params }: Params) {
     upstreamUrl = upstream.upstreamUrl;
   }
 
-  const domain = await ensureDokploySlugDomain({
+  const domain = await ensurePortalSlugRoute({
     applicationId: project.dokployApplicationId,
     slug: project.slug,
     port,

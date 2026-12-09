@@ -10,7 +10,7 @@ import { requireOwner } from "@/lib/auth";
 import {
   createDokployApplication,
   deleteDokployApplication,
-  ensureDokploySlugDomain,
+  ensurePortalSlugRoute,
   latestDeploymentStatus,
   listDeployments,
   readDeploymentLogs,
@@ -150,7 +150,7 @@ export async function syncProjectDeploy(projectId: string) {
     upstreamUrl = upstream.upstreamUrl;
   }
 
-  const domain = await ensureDokploySlugDomain({
+  const domain = await ensurePortalSlugRoute({
     applicationId: project.dokployApplicationId,
     slug: project.slug,
     port,

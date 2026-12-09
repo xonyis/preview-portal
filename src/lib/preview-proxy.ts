@@ -56,7 +56,12 @@ function rewriteHtml(html: string, slug: string, prefix: string) {
     `(\\s(?:href|src|action|poster)\\s*=\\s*)(["'])\\/(?!\\/|preview\\/|${escapedSlug}\\/|momp\\/|brand\\/|api\\/|_next\\/)`,
     "gi",
   );
-  return html
+  // Scripts « force trailing slash » (BATISO) : boucle avec domaine Dokploy/Traefik.
+  const withoutSlashHack = html.replace(
+    /<script\b[^>]*>\s*\(function\(\)\s*\{\s*var\s+p\s*=\s*location\.pathname[\s\S]*?location\.replace\(\s*p\s*\+\s*["']\/["'][\s\S]*?<\/script>/gi,
+    "",
+  );
+  return withoutSlashHack
     .replace(absolute, `$1$2${prefix}/`)
     .replace(
       /(\s(?:href|src|action|poster)\s*=\s*)(["'])(?![a-z][a-z0-9+.-]*:|\/\/|\/|#)/gi,

@@ -271,14 +271,10 @@ export async function createDokployApplication(input: {
       railpackVersion: null,
     });
 
-    // Domaine Dokploy path /{slug} : expose le conteneur dans Traefik.
-    // L’URL publique commentée reste le portail /{slug} (proxy). Si Traefik
-    // priorise ce domaine, le site s’affiche quand même (sans annotations).
-    const domain = await ensureDokploySlugDomain({
-      applicationId,
-      slug,
-      port: upstreamPort,
-    });
+    // Ne jamais créer de domaine Dokploy sur l’hôte du portail (ex. espace.sofyis.com/{slug}) :
+    // Traefik vole le path → boucles de slash, pas de proxy, pas de commentaires.
+    // L’URL publique est servie par le portail en proxy vers le conteneur.
+    const route = await ensurePortalSlugRoute({ applicationId, slug });
 
     // Dokploy met le déploiement en file (mémoire) : on vérifie qu’un job apparaît, sinon on relance.
     await ensureDeploymentQueued(config, applicationId, input.name);
@@ -287,8 +283,8 @@ export async function createDokployApplication(input: {
     return {
       applicationId,
       upstreamUrl: `http://${appName}:${upstreamPort}`,
-      previewHost: !("error" in domain) && !("skipped" in domain) ? domain.previewHost : base ? `${base.host}/${slug}` : null,
-      publicUrl: !("error" in domain) && !("skipped" in domain) ? domain.publicUrl : base ? `${base.origin}/${slug}` : null,
+      previewHost: !("error" in route) && !("skipped" in route) ? route.previewHost : base ? `${base.host}/${slug}` : null,
+      publicUrl: !("error" in route) && !("skipped" in route) ? route.publicUrl : base ? `${base.origin}/${slug}` : null,
     };
   } catch (error) {
     if (applicationId) {
@@ -299,8 +295,11 @@ export async function createDokployApplication(input: {
   }
 }
 
-/** Crée (si besoin) le domaine Dokploy host=APP_URL path=/{slug}. */
-export async function ensureDokploySlugDomain(input: {
+/**
+ * URL publique = portail /{slug}. Supprime tout domaine Dokploy conflictuel
+ * sur le même hôte+path (sinon Traefik boucle / coupe le proxy commentaires).
+ */
+export async function ensurePortalSlugRoute(input: {
   applicationId: string;
   slug: string;
   port?: number;
@@ -319,7 +318,6 @@ export async function ensureDokploySlugDomain(input: {
   const path = `/${slug}`;
   const previewHost = `${base.host}${path}`;
   const publicUrl = `${base.origin}${path}`;
-  const port = input.port && Number.isFinite(input.port) ? input.port : 80;
 
   try {
     const existing = await dokploy(
@@ -329,27 +327,18 @@ export async function ensureDokploySlugDomain(input: {
       "GET",
     );
     const list = Array.isArray(existing) ? existing : [];
-    const already = list.some((item) => {
+    for (const item of list) {
       if (!item || typeof item !== "object") {
-        return false;
+        continue;
       }
       const host = readString(item, "host")?.toLowerCase();
       const itemPath = (readString(item, "path") || "/").replace(/\/$/, "") || "/";
-      return host === base.host && itemPath === path;
-    });
-    if (!already) {
-      await dokploy(config, "domain.create", {
-        host: base.host,
-        path,
-        port,
-        https: base.https,
-        certificateType: "none",
-        applicationId: input.applicationId,
-        domainType: "application",
-        stripPath: true,
-        internalPath: "/",
-        forwardAuthEnabled: false,
-      });
+      const domainId = readString(item, "domainId") ?? readString(item, "id");
+      if (host === base.host && itemPath === path && domainId) {
+        await dokploy(config, "domain.delete", { domainId }).catch((error) => {
+          console.error(error instanceof Error ? error.message : "dokploy-domain-delete");
+        });
+      }
     }
 
     return { previewHost, publicUrl };
@@ -359,7 +348,8 @@ export async function ensureDokploySlugDomain(input: {
   }
 }
 
-export const ensurePortalSlugRoute = ensureDokploySlugDomain;
+/** @deprecated alias — on ne crée plus de domaine path sur l’hôte portail. */
+export const ensureDokploySlugDomain = ensurePortalSlugRoute;
 
 /** Relit appName + buildType Dokploy pour reconstruire l’URL Docker interne. */
 export async function resolveDokployUpstream(
