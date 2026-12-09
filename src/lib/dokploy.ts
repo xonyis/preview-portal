@@ -164,16 +164,22 @@ async function githubId(config: DokployConfig) {
   return providers[0]?.githubId ?? null;
 }
 
+export type DokployBuildType = "static" | "nixpacks";
+
 export async function createDokployApplication(input: {
   name: string;
   owner: string;
   repository: string;
   branch: string;
+  buildType?: DokployBuildType;
 }): Promise<CreatedApplication | { error: string }> {
   const config = dokployConfig();
   if ("error" in config) {
     return config;
   }
+
+  const buildType: DokployBuildType = input.buildType === "nixpacks" ? "nixpacks" : "static";
+  const upstreamPort = buildType === "static" ? 80 : 3000;
 
   let applicationId: string | null = null;
   try {
@@ -205,7 +211,7 @@ export async function createDokployApplication(input: {
     });
     await dokploy(config, "application.saveBuildType", {
       applicationId,
-      buildType: "nixpacks",
+      buildType,
       dockerfile: "Dockerfile",
       dockerContextPath: null,
       dockerBuildStage: null,
@@ -217,7 +223,7 @@ export async function createDokployApplication(input: {
       title: input.name,
     });
 
-    return { applicationId, upstreamUrl: `http://${appName}:3000` };
+    return { applicationId, upstreamUrl: `http://${appName}:${upstreamPort}` };
   } catch (error) {
     if (applicationId) {
       await dokploy(config, "application.delete", { applicationId }).catch(() => undefined);

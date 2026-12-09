@@ -36,6 +36,8 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
   const slug = normalizeSlug(slugInput || name);
   const repo = parseGithubRepo(String(formData.get("repository") ?? ""));
   const branch = normalizeBranch(String(formData.get("branch") ?? ""));
+  const buildTypeRaw = String(formData.get("buildType") ?? "static").trim();
+  const buildType = buildTypeRaw === "nixpacks" ? ("nixpacks" as const) : ("static" as const);
 
   if (name.length < 2 || name.length > 80) {
     return { error: "Le nom doit faire entre 2 et 80 caractères." };
@@ -61,6 +63,7 @@ export async function createProject(_state: ActionState, formData: FormData): Pr
     owner: repo.owner,
     repository: repo.repository,
     branch,
+    buildType,
   });
   if ("error" in created) {
     return { error: created.error };

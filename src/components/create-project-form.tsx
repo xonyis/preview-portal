@@ -45,6 +45,22 @@ export function CreateProjectForm() {
           hint="Le portail crée l’application dans Dokploy et lance le déploiement. Aucun domaine public."
         />
         <Field dark label="Branche" name="branch" defaultValue="master" autoComplete="off" />
+        <label className="flex flex-col gap-2 text-sm md:col-span-2 xl:col-span-1">
+          <span className="font-medium text-white/80">Type de build</span>
+          <select
+            name="buildType"
+            defaultValue="static"
+            className="h-12 rounded-lg border-0 border-b-2 border-white/20 bg-transparent px-2 text-[16px] text-white outline-none focus:border-pink"
+          >
+            <option value="static" className="text-ink">
+              Site HTML (static · port 80)
+            </option>
+            <option value="nixpacks" className="text-ink">
+              Next.js / Node (nixpacks · port 3000)
+            </option>
+          </select>
+          <span className="text-xs text-white/50">BATISO et les sites HTML → static. Apps Next → nixpacks.</span>
+        </label>
       </div>
 
       <div className="mt-8 flex flex-wrap items-center gap-4">

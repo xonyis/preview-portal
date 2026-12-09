@@ -39,10 +39,12 @@ function rewriteSetCookies(headers: Headers, slug: string) {
 
 function rewriteHtml(html: string, slug: string) {
   const prefix = mountPath(slug);
-  return html.replace(
-    /(\s(?:href|src|action|poster)\s*=\s*)(["'])\/(?!\/|preview\/)/gi,
-    `$1$2${prefix}/`,
-  );
+  return html
+    .replace(/(\s(?:href|src|action|poster)\s*=\s*)(["'])\/(?!\/|preview\/)/gi, `$1$2${prefix}/`)
+    .replace(
+      /(\s(?:href|src|action|poster)\s*=\s*)(["'])(?![a-z][a-z0-9+.-]*:|\/\/|\/|#)/gi,
+      `$1$2${prefix}/`,
+    );
 }
 
 function injectAnnotations(html: string, slug: string) {
@@ -61,7 +63,17 @@ function injectAnnotations(html: string, slug: string) {
 export async function proxyPreview(request: Request, slug: string, path: string[] | undefined, upstreamUrl: string) {
   const upstream = new URL(upstreamUrl);
   const requestUrl = new URL(request.url);
-  const suffix = (path ?? []).map((segment) => encodeURIComponent(segment)).join("/");
+  const segments = (path ?? []).filter((segment) => segment.length > 0);
+
+  // Sites HTML avec assets relatifs (styles.css, assets/…) : sans slash final le navigateur
+  // résout vers /styles.css (portail) au lieu de /preview/{slug}/styles.css.
+  if (segments.length === 0 && request.method === "GET" && !requestUrl.pathname.endsWith("/")) {
+    const withSlash = new URL(requestUrl);
+    withSlash.pathname = `${requestUrl.pathname}/`;
+    return Response.redirect(withSlash, 308);
+  }
+
+  const suffix = segments.map((segment) => encodeURIComponent(segment)).join("/");
   const target = new URL(upstream);
   const basePath = upstream.pathname.replace(/\/$/, "");
   target.pathname = suffix ? `${basePath}/${suffix}` : basePath || "/";
