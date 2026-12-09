@@ -102,27 +102,66 @@ async function dokploy(config: DokployConfig, path: string, body?: unknown, meth
   return payload;
 }
 
-async function githubId(config: DokployConfig) {
-  if (config.githubId) {
-    return config.githubId;
-  }
+type GithubProviderRow = {
+  githubId: string;
+  name: string | null;
+};
 
+async function listGithubProviders(config: DokployConfig): Promise<GithubProviderRow[]> {
   for (const method of ["GET", "POST"] as const) {
     try {
       const payload = await dokploy(config, "github.githubProviders", method === "POST" ? {} : undefined, method);
       const list = Array.isArray(payload) ? payload : [];
+      const rows: GithubProviderRow[] = [];
       for (const item of list) {
-        const id = readString(item, "githubId");
-        if (id) {
-          return id;
+        if (!item || typeof item !== "object") {
+          continue;
         }
+        const id = readString(item, "githubId");
+        if (!id) {
+          continue;
+        }
+        const nested =
+          "gitProvider" in item && item.gitProvider && typeof item.gitProvider === "object"
+            ? (item.gitProvider as Record<string, unknown>)
+            : null;
+        const name = readString(item, "name") ?? (nested ? readString(nested, "name") : null);
+        rows.push({ githubId: id, name });
+      }
+      if (rows.length > 0) {
+        return rows;
       }
     } catch {
       continue;
     }
   }
+  return [];
+}
 
-  return null;
+async function githubId(config: DokployConfig) {
+  const providers = await listGithubProviders(config);
+  if (providers.length === 0) {
+    return null;
+  }
+
+  const wanted = config.githubId?.trim();
+  if (wanted) {
+    const byId = providers.find((provider) => provider.githubId === wanted);
+    if (byId) {
+      return byId.githubId;
+    }
+    const byName = providers.find(
+      (provider) => provider.name && provider.name.toLowerCase() === wanted.toLowerCase(),
+    );
+    if (byName) {
+      return byName.githubId;
+    }
+    throw new Error(
+      `Provider GitHub « ${wanted} » introuvable. Utilisez le githubId (API github.githubProviders), pas le gitProviderId.`,
+    );
+  }
+
+  return providers[0]?.githubId ?? null;
 }
 
 export async function createDokployApplication(input: {
