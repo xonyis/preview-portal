@@ -54,7 +54,8 @@ export async function proxy(request: NextRequest) {
   }
 
   // Preview projet en URL publique /{slug}/… → rewrite interne /preview/{slug}/…
-  // (évite qu’un route.ts catch-all intercepte /momp, /brand, etc.)
+  // Ne pas rediriger /slug/ → /slug : les sites type BATISO forcent le slash
+  // et ça boucle. STARK n’a pas ce script, d’où l’écart.
   if (
     segment &&
     !isReservedSlug(segment) &&
@@ -64,16 +65,10 @@ export async function proxy(request: NextRequest) {
     if (!session) {
       return redirectTo(request, "/login");
     }
-    // Canonique sans slash final : évite la boucle
-    // (script BATISO → /slug/ puis Next trailingSlash → /slug).
-    const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
-    if (normalized !== pathname) {
-      return redirectTo(request, `${normalized}${request.nextUrl.search}`);
-    }
     const url = request.nextUrl.clone();
-    url.pathname = `/preview${normalized}`;
+    url.pathname = `/preview${pathname}`.replace(/\/{2,}/g, "/");
     const headers = new Headers(request.headers);
-    headers.set("x-public-pathname", normalized);
+    headers.set("x-public-pathname", pathname);
     return NextResponse.rewrite(url, { request: { headers } });
   }
 

@@ -17,7 +17,8 @@ function upstreamErrorPage(message: string) {
 export function projectMountPath(slug: string, request: Request, requestUrl: URL) {
   const root = `/${encodeURIComponent(slug)}`;
   const nested = `/preview/${encodeURIComponent(slug)}`;
-  const publicPath = request.headers.get("x-public-pathname") ?? requestUrl.pathname;
+  const raw = request.headers.get("x-public-pathname") ?? requestUrl.pathname;
+  const publicPath = raw.length > 1 && raw.endsWith("/") ? raw.slice(0, -1) : raw;
   if (publicPath === nested || publicPath.startsWith(`${nested}/`)) {
     return nested;
   }
@@ -153,11 +154,27 @@ export async function proxyPreview(request: Request, slug: string, path: string[
     return fetch(url, { ...requestInit, signal });
   };
 
+  const viaTraefik = new URL(requestUrl.origin);
+  viaTraefik.pathname = suffix
+    ? `${UPSTREAM_PATH_PREFIX}/${encodeURIComponent(slug)}/${suffix}`
+    : `${UPSTREAM_PATH_PREFIX}/${encodeURIComponent(slug)}/`;
+  viaTraefik.search = requestUrl.search;
+
+  const traefikInit: RequestInit & { duplex?: "half" } = {
+    ...init,
+    headers: (() => {
+      const h = new Headers(init.headers);
+      h.set("host", requestUrl.host);
+      return h;
+    })(),
+  };
+
+  // Préférer /_u/{slug} (Traefik) comme STARK quand le DNS Docker échoue ;
+  // on essaie Docker d’abord (rapide en réseau interne), puis /_u/.
   let upstreamResponse: Response | null = null;
   try {
     upstreamResponse = await tryFetch(target, init);
   } catch {
-    // Conteneur static:80 vs nixpacks:3000 — autre port.
     const fallbackPort = target.port === "3000" ? "80" : "3000";
     const altPort = new URL(target);
     altPort.port = fallbackPort;
@@ -169,17 +186,9 @@ export async function proxyPreview(request: Request, slug: string, path: string[
     }
   }
 
-  // Fallback Traefik : /_u/{slug} (domaine Dokploy réservé, sans voler /{slug})
   if (!upstreamResponse) {
-    const viaTraefik = new URL(requestUrl.origin);
-    viaTraefik.pathname = suffix
-      ? `${UPSTREAM_PATH_PREFIX}/${encodeURIComponent(slug)}/${suffix}`
-      : `${UPSTREAM_PATH_PREFIX}/${encodeURIComponent(slug)}/`;
-    viaTraefik.search = requestUrl.search;
-    const traefikHeaders = new Headers(init.headers);
-    traefikHeaders.set("host", requestUrl.host);
     try {
-      upstreamResponse = await tryFetch(viaTraefik, { ...init, headers: traefikHeaders });
+      upstreamResponse = await tryFetch(viaTraefik, traefikInit);
     } catch {
       return upstreamErrorPage(
         "Le conteneur du projet ne répond pas. Vérifiez le déploiement Dokploy, puis cliquez Rafraîchir dans l’admin.",
