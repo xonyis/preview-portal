@@ -307,7 +307,12 @@ export async function deleteDokployApplication(applicationId: string): Promise<{
     await dokploy(config, "application.delete", { applicationId });
     return { ok: true };
   } catch (error) {
-    console.error(error instanceof Error ? error.message : "dokploy-delete");
+    const message = error instanceof Error ? error.message : String(error ?? "");
+    // Déjà supprimée dans Dokploy → OK pour nettoyer le portail
+    if (/\b404\b/i.test(message) || /not found/i.test(message)) {
+      return { ok: true };
+    }
+    console.error(message || "dokploy-delete");
     return { error: publicMessage(error) };
   }
 }

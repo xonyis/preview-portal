@@ -230,10 +230,12 @@ export async function deleteProject(formData: FormData) {
   if (project?.dokployApplicationId) {
     const removed = await deleteDokployApplication(project.dokployApplicationId);
     if ("error" in removed) {
-      redirect("/admin?erreur=dokploy");
+      // On continue quand même : l’app a souvent déjà été retirée à la main dans Dokploy.
+      console.error(removed.error);
     }
   }
 
   await db.delete(projects).where(eq(projects.id, projectId));
   refresh();
+  redirect("/admin");
 }
