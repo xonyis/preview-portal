@@ -289,8 +289,9 @@ export async function createDokployApplication(input: {
         internalPath: "/",
         forwardAuthEnabled: false,
       });
+      // Slash final : les assets relatifs (styles.css) restent sous /{slug}/
       previewHost = `${base.host}${path}`;
-      publicUrl = `${base.origin}${path}`;
+      publicUrl = `${base.origin}${path}/`;
     }
 
     await dokploy(config, "application.deploy", {
